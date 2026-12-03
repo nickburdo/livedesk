@@ -27,7 +27,7 @@ See `docs/PROJECT_PLAN.md` for scope and roadmap.
 - **NestJS** WebSocket gateway as the fake backend
 - **Nx** monorepo
 - **TypeScript** in strict mode
-- **Testing**: unit tests with the workspace's configured runner (Jest or Vitest), e2e with Playwright
+- **Testing**: unit tests with Vitest (`vitest-angular`, i.e. `@angular/build:unit-test`, for Angular projects), e2e with Playwright
 
 ---
 
@@ -40,6 +40,8 @@ apps/
   server/     NestJS WebSocket gateway + fake event generator
 libs/
   shared/models/    Domain types and socket event union (no Angular imports)
+  shared/desk-engine/  Framework-free desk engine: server-side domain logic and simulation,
+                       shared by apps/server and DemoTransport
   shared/realtime/  SocketTransport interface + WebSocket and Demo implementations
   queue/            NgRx Store: tickets & operators
   chat/             NgRx SignalStore: conversations & messages
@@ -49,6 +51,8 @@ libs/
 Dependency rules:
 - `apps/*` may import from `libs/*`. `libs/*` never import from `apps/*`.
 - `libs/shared/models` has zero framework dependencies.
+- `libs/shared/desk-engine` has zero framework dependencies (no Angular, no NestJS) and depends only on `libs/shared/models`.
+- Module boundaries are enforced with Nx project tags and the `enforce-module-boundaries` lint rule.
 - `libs/ui` contains presentational components only: no store, no services with side effects.
 - Respect Nx module boundaries. Do not add deep imports into another library's internals.
 
@@ -57,7 +61,7 @@ Dependency rules:
 ## Angular conventions
 
 - Standalone components only. No NgModules.
-- `ChangeDetectionStrategy.OnPush` everywhere (or zoneless, if enabled for the app).
+- `ChangeDetectionStrategy.OnPush` everywhere. Apps run with zone.js; zoneless is not enabled.
 - Use `inject()` instead of constructor injection.
 - Use signal APIs: `input()`, `input.required()`, `output()`, `model()`, `viewChild()`.
 - Use built-in control flow: `@if`, `@for` (always with `track`), `@switch`, `@defer`.
@@ -94,11 +98,16 @@ Keep the "why" explanations above in sync with the README.
 ## Realtime
 
 - All realtime traffic goes through the `SocketTransport` interface in `libs/shared/realtime`.
-- Two implementations: `WebSocketTransport` (real server) and `DemoTransport` (in-browser simulator). The app must not know which one it uses; select it via DI config.
-- Every event is part of a typed discriminated union in `libs/shared/models` (e.g. `{ type: 'ticket.created', payload: Ticket }`). No untyped messages.
+- Transport is native WebSocket: `@nestjs/platform-ws` (`WsAdapter`) on the server, the browser `WebSocket` on the client. No Socket.IO.
+- Two implementations: `WebSocketTransport` (real server) and `DemoTransport` (desk engine running in the browser). The app must not know which one it uses; the build configuration (`demo` / `server`) selects it via DI.
+- Every message on the wire has the shape `{ event, data }` (the native `WsAdapter` format), e.g. `{ event: 'ticket.created', data: Ticket }`. Server events and client commands are typed discriminated unions in `libs/shared/models`, discriminated by `event`. No untyped messages; incoming messages are narrowed from `unknown` with type guards.
+- The server (desk engine) is the source of truth. Clients send commands; state changes only in response to server events.
+- Server-side logic (ticket generation, assignment, operator statuses, simulation) lives in `libs/shared/desk-engine`. `apps/server` and `DemoTransport` are thin wrappers around it, so demo and server modes behave identically.
 - Reconnect with exponential backoff and a max delay. Expose connection state (`connected` / `reconnecting` / `offline`) as a signal for the UI.
-- On reconnect, request a fresh snapshot to resync state.
+- On connect and on every reconnect, the client identifies itself and requests a fresh snapshot; a snapshot fully replaces client state.
+- The transport knows nothing about the domain; domain reactions to connection changes live in effects.
 - Server (`apps/server`) and client share event types from `libs/shared/models`.
+- The protocol contract is documented in `docs/events.md`.
 
 ---
 
@@ -121,7 +130,9 @@ Keep the "why" explanations above in sync with the README.
 
 ## Testing
 
-- Unit tests for: reducers, selectors, effects (with mocked transport), SignalStore methods, and the reconnect logic.
+- Unit tests are written together with the code of each step: a step is done only when its tests are done too.
+- Unit tests for: the desk engine, reducers, selectors, effects (with mocked transport), SignalStore methods, and the reconnect logic.
+- Time, randomness and timers are injected, so tests never depend on the real clock or `Math.random`.
 - Components: test behavior, not implementation details.
 - e2e (Playwright) in demo mode: new ticket appears → assign → chat → close.
 - Every bug fix gets a test that would have caught it.
@@ -147,6 +158,7 @@ Check `nx show projects` for the actual project names before running commands.
 
 ## Git
 
+- The main branch is `main`. Each plan stage is developed in its own branch from `main`.
 - Conventional commits: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`.
 - Scope by area: `feat(queue): ...`, `fix(realtime): ...`.
 - Never commit secrets or `.env` files.
