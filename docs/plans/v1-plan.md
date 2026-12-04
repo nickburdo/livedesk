@@ -130,6 +130,7 @@
   **Выполнено 2026-12-04.** Проект `models`, импорт `@livedesk/models`; сборка `@nx/js:tsc` в `dist/libs/shared/models`; strict включён генератором.
 - **1.7** Сгенерировать библиотеку `shared/desk-engine` (чистый TypeScript, без Angular и NestJS).
   → То же, что 1.6.
+  **Выполнено 2026-12-04.** Проект `desk-engine`, импорт `@livedesk/desk-engine`; сборка `@nx/js:tsc` в `dist/libs/shared/desk-engine`.
 - **1.8** Сгенерировать библиотеку `shared/realtime` (Angular, buildable).
   → Генератор ничего не спросил; библиотека собирается, тестируется и проходит lint.
 - **1.9** Сгенерировать библиотеку `queue` (Angular, buildable).

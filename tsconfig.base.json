@@ -15,7 +15,8 @@
     "skipDefaultLibCheck": true,
     "strict": false,
     "paths": {
-      "@livedesk/models": ["./libs/shared/models/src/index.ts"]
+      "@livedesk/models": ["./libs/shared/models/src/index.ts"],
+      "@livedesk/desk-engine": ["./libs/shared/desk-engine/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]
