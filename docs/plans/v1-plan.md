@@ -121,6 +121,7 @@
   **Выполнено 2026-12-04.** Версии плагинов закреплены точно (`24.1.1`, без `^`), как у `nx`.
 - **1.4** Сгенерировать приложение `web` (Angular, zoneless, префикс селекторов `ld`).
   → Генератор ничего не спросил; zone.js нет ни в зависимостях, ни в конфигурации; `nx serve web` открывает стартовую страницу; `nx test web` и `nx lint web` проходят; версия Angular записана в `docs/decisions.md`.
+  **Выполнено 2026-12-04.** Angular 22.2.7. zone.js нет в `package.json`, в `polyfills` сборки и в `app.config.ts`; тесты идут через `@angular/build:unit-test`.
 - **1.5** Сгенерировать приложение `server` (NestJS).
   → Генератор ничего не спросил; TypeScript в strict-режиме; тесты на Vitest; проекта `server-e2e` нет; `nx serve server` запускается; `nx test server` и `nx lint server` проходят; версия NestJS записана в `docs/decisions.md`.
 - **1.6** Сгенерировать библиотеку `shared/models` (чистый TypeScript, без Angular).
