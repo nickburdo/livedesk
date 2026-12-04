@@ -136,6 +136,7 @@
   **Выполнено 2026-12-04.** Проект `realtime`, импорт `@livedesk/realtime`, префикс `ld`; сборка `@nx/angular:ng-packagr-lite`, тесты `@nx/angular:unit-test`. Неиспользуемая peer-зависимость `@angular/common`, которую вписал генератор, удалена через `nx lint realtime --fix` (правило `@nx/dependency-checks`).
 - **1.9** Сгенерировать библиотеку `queue` (Angular, buildable).
   → То же, что 1.8.
+  **Выполнено 2026-12-04.** Проект `queue`, импорт `@livedesk/queue`, префикс `ld`; лишняя `@angular/common` удалена через `nx lint queue --fix`, как в 1.8.
 - **1.10** Сгенерировать библиотеку `ui` (Angular, buildable).
   → То же, что 1.8.
 - **1.11** Расставить теги проектам и правила `enforce-module-boundaries` (P20) по правилам зависимостей из CLAUDE.md.
