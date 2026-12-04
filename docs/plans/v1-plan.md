@@ -127,6 +127,7 @@
   **Выполнено 2026-12-04.** NestJS 12.6.3, Vite 8.4.1. Опция `strict` генератора Nest включает только пять отдельных флагов, поэтому `"strict": true` добавлен вручную в `apps/server/tsconfig.json`. Сборщик сервера — webpack: генератор Nest не даёт его выбрать.
 - **1.6** Сгенерировать библиотеку `shared/models` (чистый TypeScript, без Angular).
   → Генератор ничего не спросил; библиотека тестируется и проходит lint; Angular в её зависимостях нет.
+  **Выполнено 2026-12-04.** Проект `models`, импорт `@livedesk/models`; сборка `@nx/js:tsc` в `dist/libs/shared/models`; strict включён генератором.
 - **1.7** Сгенерировать библиотеку `shared/desk-engine` (чистый TypeScript, без Angular и NestJS).
   → То же, что 1.6.
 - **1.8** Сгенерировать библиотеку `shared/realtime` (Angular, buildable).
