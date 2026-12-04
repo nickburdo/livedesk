@@ -124,6 +124,7 @@
   **Выполнено 2026-12-04.** Angular 22.2.7. zone.js нет в `package.json`, в `polyfills` сборки и в `app.config.ts`; тесты идут через `@angular/build:unit-test`.
 - **1.5** Сгенерировать приложение `server` (NestJS).
   → Генератор ничего не спросил; TypeScript в strict-режиме; тесты на Vitest; проекта `server-e2e` нет; `nx serve server` запускается; `nx test server` и `nx lint server` проходят; версия NestJS записана в `docs/decisions.md`.
+  **Выполнено 2026-12-04.** NestJS 12.6.3, Vite 8.4.1. Опция `strict` генератора Nest включает только пять отдельных флагов, поэтому `"strict": true` добавлен вручную в `apps/server/tsconfig.json`. Сборщик сервера — webpack: генератор Nest не даёт его выбрать.
 - **1.6** Сгенерировать библиотеку `shared/models` (чистый TypeScript, без Angular).
   → Генератор ничего не спросил; библиотека тестируется и проходит lint; Angular в её зависимостях нет.
 - **1.7** Сгенерировать библиотеку `shared/desk-engine` (чистый TypeScript, без Angular и NestJS).
