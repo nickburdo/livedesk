@@ -108,6 +108,7 @@
 
 - **1.1** Создать Nx-воркспейс в текущем репозитории, сохранив `CLAUDE.md`, `docs/` и историю git. Воркспейс генерируется вне репозитория и переносится в него. Параметры воркспейса: пустой, интегрированный, с path aliases (пресет `apps`); имя `livedesk` (импорты `@livedesk/...`); npm; без Nx Cloud; без собственных AI-конфигов (`CLAUDE.md`, `AGENTS.md`) и без своего git; ESLint и Prettier. Основная ветка в `nx.json` — `main`. Не переносить `node_modules`, `.nx` и шаблонный `README.md`.
   → `npx nx report` работает; корневой пакет называется `@livedesk/source`; `defaultBase` — `main`; `CLAUDE.md` и `docs/` не изменились; версии Node, npm, Nx и TypeScript записаны в `docs/decisions.md`.
+  **Выполнено 2026-12-04.** `defaultBase` в `nx.json` не записан: `main` — значение Nx по умолчанию.
 - **1.2** Задать в `nx.json` значения генераторов по умолчанию, чтобы генераторы ничего не спрашивали:
   - Angular-приложение: SCSS, esbuild, без SSR, `vitest-angular`, без e2e-проекта, ESLint; zoneless — умолчание генератора, его не переопределять (D12);
   - Angular-библиотека: SCSS, `vitest-angular`, buildable, `OnPush`, ESLint (D13);

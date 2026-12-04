@@ -1,0 +1,40 @@
+{
+  "$schema": "./node_modules/nx/schemas/nx-schema.json",
+  "analytics": false,
+  "namedInputs": {
+    "default": ["{projectRoot}/**/*", "sharedGlobals"],
+    "production": ["default"],
+    "sharedGlobals": []
+  },
+  "generators": {
+    "@nx/angular:application": {
+      "style": "scss",
+      "bundler": "esbuild",
+      "ssr": false,
+      "unitTestRunner": "vitest-angular",
+      "e2eTestRunner": "none",
+      "linter": "eslint"
+    },
+    "@nx/angular:library": {
+      "style": "scss",
+      "unitTestRunner": "vitest-angular",
+      "buildable": true,
+      "changeDetection": "OnPush",
+      "linter": "eslint"
+    },
+    "@nx/angular:component": {
+      "style": "scss",
+      "changeDetection": "OnPush"
+    },
+    "@nx/js:library": {
+      "unitTestRunner": "vitest",
+      "linter": "eslint"
+    },
+    "@nx/nest:application": {
+      "unitTestRunner": "vitest",
+      "e2eTestRunner": "none",
+      "linter": "eslint",
+      "strict": true
+    }
+  }
+}
