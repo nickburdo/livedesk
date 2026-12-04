@@ -22,11 +22,11 @@
       "ssr": false
     },
     "@nx/angular:library": {
-      "style": "scss",
+      "linter": "eslint",
       "unitTestRunner": "vitest-angular",
+      "style": "scss",
       "buildable": true,
-      "changeDetection": "OnPush",
-      "linter": "eslint"
+      "changeDetection": "OnPush"
     },
     "@nx/angular:component": {
       "style": "scss",
@@ -58,6 +58,15 @@
       "cache": true,
       "dependsOn": ["^build"],
       "inputs": ["production", "^production"]
+    },
+    "@nx/angular:ng-packagr-lite": {
+      "cache": true,
+      "dependsOn": ["^build"],
+      "inputs": ["production", "^production"]
+    },
+    "@nx/angular:unit-test": {
+      "cache": true,
+      "inputs": ["default", "^production"]
     }
   },
   "plugins": [
