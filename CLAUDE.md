@@ -23,11 +23,11 @@ See `docs/PROJECT_PLAN.md` for scope and roadmap.
 - **NgRx**: `@ngrx/store`, `@ngrx/effects`, `@ngrx/entity` for the queue; `@ngrx/signals` (SignalStore) for chat
 - **RxJS** for transport and effects only
 - **Ionic + Capacitor** for the mobile operator app
-- **Highcharts** (`highcharts-angular`) for the dashboard
+- **Charting library** for the dashboard: a third-party library, chosen when the dashboard is planned (candidates: Apache ECharts, Chart.js, Highcharts)
 - **NestJS** WebSocket gateway as the fake backend
 - **Nx** monorepo
 - **TypeScript** in strict mode
-- **Testing**: unit tests with Vitest (`vitest-angular`, i.e. `@angular/build:unit-test`, for Angular projects), e2e with Playwright
+- **Testing**: unit tests with Vitest across the repo: `vitest-angular` (`@angular/build:unit-test`) for Angular projects, so Angular libraries are buildable; `@nx/vitest` for the NestJS app and TypeScript libraries. e2e with Playwright
 
 ---
 
@@ -37,7 +37,7 @@ See `docs/PROJECT_PLAN.md` for scope and roadmap.
 apps/
   web/        Angular operator & supervisor panel
   mobile/     Ionic + Capacitor operator app
-  server/     NestJS WebSocket gateway + fake event generator
+  server/     NestJS WebSocket gateway, a thin wrapper around the desk engine
 libs/
   shared/models/    Domain types and socket event union (no Angular imports)
   shared/desk-engine/  Framework-free desk engine: server-side domain logic and simulation,
@@ -61,7 +61,9 @@ Dependency rules:
 ## Angular conventions
 
 - Standalone components only. No NgModules.
-- `ChangeDetectionStrategy.OnPush` everywhere. Apps run with zone.js; zoneless is not enabled.
+- Apps are zoneless: zone.js is not loaded, and `provideZoneChangeDetection()` is never used.
+- `ChangeDetectionStrategy.OnPush` everywhere.
+- Any state shown in a template lives in a signal (or comes from `store.selectSignal()` / `toSignal()`). Without zone.js, assigning a plain field in an async callback does not update the view.
 - Use `inject()` instead of constructor injection.
 - Use signal APIs: `input()`, `input.required()`, `output()`, `model()`, `viewChild()`.
 - Use built-in control flow: `@if`, `@for` (always with `track`), `@switch`, `@defer`.
