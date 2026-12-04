@@ -172,5 +172,5 @@ NestJS по умолчанию использует Socket.IO. Socket.IO уже 
 | `@nx/angular`, `@nx/nest` | 24.1.1 | 1.3 |
 | Angular | 22.2.7 | 1.4 |
 | NestJS | 12.6.3 | 1.5 |
-| NgRx | — | 1.12 |
-| Angular CDK | — | 1.12 |
+| NgRx | 22.0.1 | 1.12 |
+| Angular CDK | 22.2.7 | 1.12 |

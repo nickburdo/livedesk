@@ -145,6 +145,7 @@
   **Выполнено 2026-12-04.** `nx run-many -t lint` проходит для всех 7 проектов. Пробные импорты пойманы: `ui` → `@livedesk/queue` (type), `models` → `@angular/core` и `rxjs` (запрещённые пакеты), `desk-engine` → `@livedesk/realtime` (scope); пробные файлы удалены.
 - **1.12** Установить NgRx (`store`, `effects`, `entity`, `store-devtools`), `@nestjs/websockets`, `@nestjs/platform-ws`, Angular CDK.
   → Зависимости в `package.json`; `nx run-many -t lint test build` проходит; версии NgRx и Angular CDK записаны в `docs/decisions.md`.
+  **Выполнено 2026-12-04.** NgRx 22.0.1, Angular CDK 22.2.7 (линия Angular 22.2), `@nestjs/websockets` и `@nestjs/platform-ws` 12.6.3; все в `dependencies`. `nx run-many -t lint test build` проходит для 7 проектов. Этап 1 завершён.
 
 ### Этап 2. Модели (`libs/shared/models`)
 

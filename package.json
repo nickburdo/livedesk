@@ -50,6 +50,7 @@
   },
   "packageManager": "npm@11.19.1",
   "dependencies": {
+    "@angular/cdk": "~22.2.0",
     "@angular/common": "~22.2.0",
     "@angular/compiler": "~22.2.0",
     "@angular/core": "~22.2.0",
@@ -59,6 +60,12 @@
     "@nestjs/common": "^12.0.0",
     "@nestjs/core": "^12.0.0",
     "@nestjs/platform-express": "^12.0.0",
+    "@nestjs/platform-ws": "^12.6.3",
+    "@nestjs/websockets": "^12.6.3",
+    "@ngrx/effects": "~22.0.1",
+    "@ngrx/entity": "~22.0.1",
+    "@ngrx/store": "~22.0.1",
+    "@ngrx/store-devtools": "~22.0.1",
     "reflect-metadata": "^0.2.0",
     "rxjs": "~7.8.0"
   }
