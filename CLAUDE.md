@@ -27,7 +27,7 @@ See `docs/PROJECT_PLAN.md` for scope and roadmap.
 - **NestJS** WebSocket gateway as the fake backend
 - **Nx** monorepo
 - **TypeScript** in strict mode
-- **Testing**: unit tests with Vitest across the repo: `vitest-angular` (`@angular/build:unit-test`) for Angular projects, so Angular libraries are buildable; `@nx/vitest` for the NestJS app and TypeScript libraries. e2e with Playwright
+- **Testing**: unit tests with Vitest across the repo: `vitest-angular` for Angular projects (`@angular/build:unit-test` in apps, its Nx wrapper `@nx/angular:unit-test` in libraries), so Angular libraries are buildable; `@nx/vitest` for the NestJS app and TypeScript libraries. e2e with Playwright
 
 ---
 
@@ -62,7 +62,7 @@ Dependency rules:
 
 - Standalone components only. No NgModules.
 - Apps are zoneless: zone.js is not loaded, and `provideZoneChangeDetection()` is never used.
-- `ChangeDetectionStrategy.OnPush` everywhere.
+- `OnPush` everywhere. It is the default in Angular 22+, so components do not set `changeDetection`; `ChangeDetectionStrategy.Eager` is never used.
 - Any state shown in a template lives in a signal (or comes from `store.selectSignal()` / `toSignal()`). Without zone.js, assigning a plain field in an async callback does not update the view.
 - Use `inject()` instead of constructor injection.
 - Use signal APIs: `input()`, `input.required()`, `output()`, `model()`, `viewChild()`.
