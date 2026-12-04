@@ -50,8 +50,8 @@ libs/
 
 Dependency rules:
 - `apps/*` may import from `libs/*`. `libs/*` never import from `apps/*`.
-- `libs/shared/models` has zero framework dependencies.
-- `libs/shared/desk-engine` has zero framework dependencies (no Angular, no NestJS) and depends only on `libs/shared/models`.
+- `libs/shared/models` has zero framework dependencies (no Angular, no NestJS, no NgRx, no RxJS).
+- `libs/shared/desk-engine` has zero framework dependencies (no Angular, no NestJS, no NgRx, no RxJS) and depends only on `libs/shared/models`.
 - Module boundaries are enforced with Nx project tags and the `enforce-module-boundaries` lint rule.
 - `libs/ui` contains presentational components only: no store, no services with side effects.
 - Respect Nx module boundaries. Do not add deep imports into another library's internals.
