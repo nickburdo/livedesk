@@ -4,7 +4,7 @@
   "sourceRoot": "libs/shared/realtime/src",
   "prefix": "ld",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:client", "type:data-access"],
   "targets": {
     "build": {
       "executor": "@nx/angular:ng-packagr-lite",

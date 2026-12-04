@@ -142,6 +142,7 @@
   **Выполнено 2026-12-04.** Проект `ui`, импорт `@livedesk/ui`, префикс `ld`; лишняя `@angular/common` удалена через `nx lint ui --fix`, как в 1.8.
 - **1.11** Расставить теги проектам и правила `enforce-module-boundaries` (P20) по правилам зависимостей из CLAUDE.md.
   → Пробный запрещённый импорт (например, из `libs/ui` в `libs/queue` или из `models` в Angular) ловится lint'ом; после проверки он удалён.
+  **Выполнено 2026-12-04.** `nx run-many -t lint` проходит для всех 7 проектов. Пробные импорты пойманы: `ui` → `@livedesk/queue` (type), `models` → `@angular/core` и `rxjs` (запрещённые пакеты), `desk-engine` → `@livedesk/realtime` (scope); пробные файлы удалены.
 - **1.12** Установить NgRx (`store`, `effects`, `entity`, `store-devtools`), `@nestjs/websockets`, `@nestjs/platform-ws`, Angular CDK.
   → Зависимости в `package.json`; `nx run-many -t lint test build` проходит; версии NgRx и Angular CDK записаны в `docs/decisions.md`.
 

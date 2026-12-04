@@ -4,7 +4,7 @@
   "sourceRoot": "libs/queue/src",
   "prefix": "ld",
   "projectType": "library",
-  "tags": [],
+  "tags": ["scope:client", "type:state"],
   "targets": {
     "build": {
       "executor": "@nx/angular:ng-packagr-lite",
