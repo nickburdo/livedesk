@@ -1,0 +1,3 @@
+export const SLA_WAIT_THRESHOLD_LOW = 120;
+export const SLA_WAIT_THRESHOLD_NORMAL = 60;
+export const SLA_WAIT_THRESHOLD_HEIGH = 30;
