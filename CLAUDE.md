@@ -39,7 +39,7 @@ apps/
   mobile/     Ionic + Capacitor operator app
   server/     NestJS WebSocket gateway, a thin wrapper around the desk engine
 libs/
-  shared/models/    Domain types and socket event union (no Angular imports)
+  shared/models/    Domain zod schemas, inferred types and socket event union (no Angular imports)
   shared/desk-engine/  Framework-free desk engine: server-side domain logic and simulation,
                        shared by apps/server and DemoTransport
   shared/realtime/  SocketTransport interface + WebSocket and Demo implementations
@@ -50,7 +50,7 @@ libs/
 
 Dependency rules:
 - `apps/*` may import from `libs/*`. `libs/*` never import from `apps/*`.
-- `libs/shared/models` has zero framework dependencies (no Angular, no NestJS, no NgRx, no RxJS).
+- `libs/shared/models` has zero framework dependencies (no Angular, no NestJS, no NgRx, no RxJS); its only dependency is `zod`.
 - `libs/shared/desk-engine` has zero framework dependencies (no Angular, no NestJS, no NgRx, no RxJS) and depends only on `libs/shared/models`.
 - Module boundaries are enforced with Nx project tags and the `enforce-module-boundaries` lint rule.
 - `libs/ui` contains presentational components only: no store, no services with side effects.
@@ -102,7 +102,7 @@ Keep the "why" explanations above in sync with the README.
 - All realtime traffic goes through the `SocketTransport` interface in `libs/shared/realtime`.
 - Transport is native WebSocket: `@nestjs/platform-ws` (`WsAdapter`) on the server, the browser `WebSocket` on the client. No Socket.IO.
 - Two implementations: `WebSocketTransport` (real server) and `DemoTransport` (desk engine running in the browser). The app must not know which one it uses; the build configuration (`demo` / `server`) selects it via DI.
-- Every message on the wire has the shape `{ event, data }` (the native `WsAdapter` format), e.g. `{ event: 'ticket.created', data: Ticket }`. Server events and client commands are typed discriminated unions in `libs/shared/models`, discriminated by `event`. No untyped messages; incoming messages are narrowed from `unknown` with type guards.
+- Every message on the wire has the shape `{ event, data }` (the native `WsAdapter` format), e.g. `{ event: 'ticket.created', data: Ticket }`. Server events and client commands are typed discriminated unions in `libs/shared/models`, discriminated by `event`. No untyped messages; incoming messages are parsed from `unknown` with zod schemas. Schemas in `libs/shared/models` are the single source: types are inferred with `z.infer` and share the schema's name.
 - The server (desk engine) is the source of truth. Clients send commands; state changes only in response to server events.
 - Server-side logic (ticket generation, assignment, operator statuses, simulation) lives in `libs/shared/desk-engine`. `apps/server` and `DemoTransport` are thin wrappers around it, so demo and server modes behave identically.
 - Reconnect with exponential backoff and a max delay. Expose connection state (`connected` / `reconnecting` / `offline`) as a signal for the UI.

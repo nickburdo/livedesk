@@ -67,6 +67,7 @@
     "@ngrx/store": "~22.0.1",
     "@ngrx/store-devtools": "~22.0.1",
     "reflect-metadata": "^0.2.0",
-    "rxjs": "~7.8.0"
+    "rxjs": "~7.8.0",
+    "zod": "^4.6.7"
   }
 }
