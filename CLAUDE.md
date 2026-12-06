@@ -133,6 +133,7 @@ Keep the "why" explanations above in sync with the README.
 ## Testing
 
 - Unit tests are written together with the code of each step: a step is done only when its tests are done too.
+- Test cases are listed in `docs/testing.md`, one checklist per spec file. The checklist is written before the tests and kept in sync with them.
 - Unit tests for: the desk engine, reducers, selectors, effects (with mocked transport), SignalStore methods, and the reconnect logic.
 - Time, randomness and timers are injected, so tests never depend on the real clock or `Math.random`.
 - Components: test behavior, not implementation details.
@@ -155,6 +156,8 @@ npx nx affected -t lint test build
 ```
 
 Check `nx show projects` for the actual project names before running commands.
+
+The user-facing command reference is `docs/commands.md`; keep it in sync when commands or projects change.
 
 ---
 
