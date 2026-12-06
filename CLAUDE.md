@@ -157,7 +157,7 @@ npx nx affected -t lint test build
 
 Check `nx show projects` for the actual project names before running commands.
 
-The user-facing command reference is `docs/commands.md`; keep it in sync when commands or projects change.
+The user-facing command reference is `docs/console-commands.md`; keep it in sync when commands or projects change.
 
 ---
 

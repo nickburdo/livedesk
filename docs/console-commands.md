@@ -1,4 +1,4 @@
-# Команды LiveDesk
+# Консольные команды LiveDesk
 
 Все команды выполняются в корне проекта (терминал WebStorm, PowerShell).
 Имена проектов: `web`, `server`, `models`, `desk-engine`, `realtime`, `queue`, `ui`. Актуальный список выводит `npx nx show projects`.
