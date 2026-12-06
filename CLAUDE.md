@@ -109,7 +109,7 @@ Keep the "why" explanations above in sync with the README.
 - On connect and on every reconnect, the client identifies itself and requests a fresh snapshot; a snapshot fully replaces client state.
 - The transport knows nothing about the domain; domain reactions to connection changes live in effects.
 - Server (`apps/server`) and client share event types from `libs/shared/models`.
-- The protocol contract is documented in `docs/events.md`.
+- Every message between client and server is documented in `docs/messages.md`. How the parts of the system work together is described in `docs/how-it-works.md`.
 
 ---
 
