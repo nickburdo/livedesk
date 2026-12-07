@@ -1,7 +1,13 @@
-import { AssignmentMode, Operator, Snapshot, Ticket } from '@livedesk/models';
+import {
+  AssignmentMode,
+  Operator,
+  SessionRole,
+  Snapshot,
+  Ticket,
+} from '@livedesk/models';
 import { Clock, Random, Scheduler } from './ports';
 import { DEFAULT_ENGINE_CONFIG, EngineConfig } from './engine-config';
-import { EngineEmitter, EngineListener } from './engine-emitter';
+import { EngineEmitter, EngineListener, SessionId } from './engine-emitter';
 
 export interface EnginePorts {
   readonly clock: Clock;
@@ -14,6 +20,7 @@ export class DeskEngine {
   private readonly operators = new Map<string, Operator>();
   private assignmentMode: AssignmentMode = 'auto';
   private readonly emitter = new EngineEmitter();
+  private readonly sessions = new Map<SessionId, SessionRole | null>();
 
   constructor(
     private readonly ports: EnginePorts,
@@ -41,5 +48,14 @@ export class DeskEngine {
 
   public subscribe(listener: EngineListener): () => void {
     return this.emitter.subscribe(listener);
+  }
+
+  public connect(sessionId: SessionId): void {
+    if (this.sessions.has(sessionId)) return; // already open: keep its role
+    this.sessions.set(sessionId, null);
+  }
+
+  public disconnect(sessionId: SessionId): void {
+    this.sessions.delete(sessionId);
   }
 }

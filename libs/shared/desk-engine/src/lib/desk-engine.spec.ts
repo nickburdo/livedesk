@@ -67,4 +67,30 @@ describe('DeskEngine', () => {
     const result = Snapshot.safeParse(snapshot);
     expect(result.error).toBeUndefined();
   });
+
+  it('`connect` and `disconnect` do not trigger events', () => {
+    const engine = createEngine().engine;
+    const listener = vi.fn();
+    engine.subscribe(listener);
+
+    engine.connect('session-1');
+    engine.disconnect('session-1');
+
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('duplicate `connect` and `disconnect` do not throw error and trigger events', () => {
+    const engine = createEngine().engine;
+    const listener = vi.fn();
+    engine.subscribe(listener);
+
+    engine.connect('session-1');
+    expect(() => engine.connect('session-1')).not.toThrow();
+
+    engine.disconnect('session-1');
+    expect(() => engine.disconnect('session-1')).not.toThrow();
+    expect(() => engine.disconnect('session-2')).not.toThrow();
+
+    expect(listener).not.toHaveBeenCalled();
+  });
 });
