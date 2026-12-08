@@ -144,7 +144,13 @@ export class DeskEngine {
   }
 
   private handleSnapshotRequest(sessionId: SessionId): void {
-    // coming soon
+    this.emitter.emit({
+      recipient: { kind: 'session', sessionId },
+      event: {
+        event: 'snapshot',
+        data: this.getSnapshot(),
+      },
+    });
   }
 
   private handleTicketAssign(
