@@ -1,12 +1,9 @@
 import {
-  AssignmentMode,
   ClientCommand,
   ClientCommandName,
-  Operator,
   RejectionReason,
   SessionRole,
   Snapshot,
-  Ticket,
 } from '@livedesk/models';
 import { Clock, Random, Scheduler } from './ports';
 import { DEFAULT_ENGINE_CONFIG, EngineConfig } from './engine-config';
@@ -14,6 +11,7 @@ import { EngineEmitter, EngineListener, SessionId } from './engine-emitter';
 import { assertNever } from './assert-never';
 import { SessionTable } from './session-table';
 import { commandAccess } from './command-access';
+import { DeskState } from './desk-state';
 
 export interface EnginePorts {
   readonly clock: Clock;
@@ -27,34 +25,16 @@ type CommandData<E extends ClientCommandName> = Extract<
 >['data'];
 
 export class DeskEngine {
-  private readonly tickets = new Map<string, Ticket>();
-  private readonly operators = new Map<string, Operator>();
-  private assignmentMode: AssignmentMode = 'auto';
   private readonly emitter = new EngineEmitter();
   private readonly sessions = new SessionTable();
+  private readonly state: DeskState;
 
   constructor(
     private readonly ports: EnginePorts,
     private readonly config: EngineConfig = DEFAULT_ENGINE_CONFIG,
   ) {
     const now = ports.clock.now();
-    for (const seed of config.operators) {
-      this.operators.set(seed.id, {
-        id: seed.id,
-        name: seed.name,
-        status: 'online',
-        currentTicketId: null,
-        idleSince: now,
-      });
-    }
-  }
-
-  public getSnapshot(): Snapshot {
-    return {
-      tickets: [...this.tickets.values()],
-      operators: [...this.operators.values()],
-      assignmentMode: this.assignmentMode,
-    };
+    this.state = new DeskState(config.operators, now);
   }
 
   public subscribe(listener: EngineListener): () => void {
@@ -67,6 +47,10 @@ export class DeskEngine {
 
   public disconnect(sessionId: SessionId): void {
     this.sessions.close(sessionId);
+  }
+
+  public getSnapshot(): Snapshot {
+    return this.state.getSnapshot();
   }
 
   public handleCommand(sessionId: SessionId, command: ClientCommand): void {
@@ -115,7 +99,7 @@ export class DeskEngine {
   }
 
   private handleSessionIdentify(sessionId: SessionId, data: SessionRole): void {
-    if (data.role === 'operator' && !this.operators.has(data.operatorId)) {
+    if (data.role === 'operator' && !this.state.hasOperator(data.operatorId)) {
       this.reject(sessionId, 'session.identify', 'operator-not-found');
       return;
     }
@@ -127,7 +111,7 @@ export class DeskEngine {
       recipient: { kind: 'session', sessionId },
       event: {
         event: 'snapshot',
-        data: this.getSnapshot(),
+        data: this.state.getSnapshot(),
       },
     });
   }

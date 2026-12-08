@@ -1,0 +1,32 @@
+import { AssignmentMode, Operator, Snapshot, Ticket } from '@livedesk/models';
+import { OperatorSeed } from './engine-config';
+
+export class DeskState {
+  private readonly tickets = new Map<string, Ticket>();
+  private readonly operators = new Map<string, Operator>();
+  private assignmentMode: AssignmentMode = 'auto';
+
+  constructor(operators: readonly OperatorSeed[], now: number) {
+    for (const seed of operators) {
+      this.operators.set(seed.id, {
+        id: seed.id,
+        name: seed.name,
+        status: 'online',
+        currentTicketId: null,
+        idleSince: now,
+      });
+    }
+  }
+
+  public getSnapshot(): Snapshot {
+    return {
+      tickets: [...this.tickets.values()],
+      operators: [...this.operators.values()],
+      assignmentMode: this.assignmentMode,
+    };
+  }
+
+  public hasOperator(operatorId: string): boolean {
+    return this.operators.has(operatorId);
+  }
+}
