@@ -237,6 +237,7 @@
   **Выполнено 2026-12-08.** Части движка: `SessionTable`, `commandAccess`, `DeskState`, `CommandContext` и обработчик `commands/session-identify.ts`; `DeskEngine` — фасад с прежними публичными методами. Тесты движка разнесены по `desk-engine.initial-state.spec.ts` и `desk-engine.sessions.spec.ts`, помощники — в `engine-test-kit.ts`. Новые тесты: 6 на `SessionTable`, 24 на `commandAccess`. Обработчик `snapshot.request` уже работает, но остаётся в движке: он переезжает в свой файл и получает тест в шаге 3.9.
 - **3.9** Команда `snapshot.request`, обработчик — `commands/snapshot-request.ts`: в ответ движок отправляет `snapshot` только этой сессии.
   → Тесты по чеклисту, шаг 3.9.
+  **Выполнено 2026-12-08.** Обработчик `snapshotRequest` в `commands/snapshot-request.ts` отправляет снапшот через `emit` из контекста команды. Тесты: 1.
 - **3.10** Команда `assignment.set-mode` (только супервайзер), обработчик — `commands/assignment-set-mode.ts`. Событие `assignment.mode-changed`. Шаг стоит раньше команд с тикетами, чтобы их тесты могли переключить режим в `manual` и автоназначение (3.15) им не мешало.
   → Тесты по чеклисту, шаг 3.10.
 - **3.11** Генератор тикетов по таймеру (`ticket-generator.ts`): случайные имя клиента, канал, приоритет. Событие `ticket.created`. Запуск и остановка движка: `start()` запускает таймеры, `stop()` снимает все.

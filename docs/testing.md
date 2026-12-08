@@ -233,7 +233,7 @@
 
 ### Шаг 3.9. Команда `snapshot.request` — `desk-engine.snapshot-request.spec.ts`
 
-- [ ] сессия без роли присылает `snapshot.request`:
+- [x] сессия без роли присылает `snapshot.request`:
   - приходит ровно одно событие `snapshot`, только этой сессии;
   - его данные равны `getSnapshot()`.
 

@@ -18,6 +18,7 @@ import { commandAccess } from './command-access';
 import { DeskState } from './desk-state';
 import { CommandContext } from './commands/command-context';
 import { sessionIdentify } from './commands/session-identify';
+import { snapshotRequest } from './commands/snapshot-request';
 
 export interface EnginePorts {
   readonly clock: Clock;
@@ -77,7 +78,7 @@ export class DeskEngine {
         sessionIdentify(this.commandContext, sessionId, command.data);
         break;
       case 'snapshot.request':
-        this.handleSnapshotRequest(sessionId);
+        snapshotRequest(this.commandContext, sessionId);
         break;
       case 'ticket.assign':
       case 'ticket.close':
@@ -98,16 +99,6 @@ export class DeskEngine {
     this.emitter.emit({
       recipient: { kind: 'session', sessionId },
       event: { event: 'command.rejected', data: { command, reason } },
-    });
-  }
-
-  private handleSnapshotRequest(sessionId: SessionId): void {
-    this.emitter.emit({
-      recipient: { kind: 'session', sessionId },
-      event: {
-        event: 'snapshot',
-        data: this.state.getSnapshot(),
-      },
     });
   }
 }
