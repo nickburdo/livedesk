@@ -136,7 +136,11 @@ export class DeskEngine {
   }
 
   private handleSessionIdentify(sessionId: SessionId, data: SessionRole): void {
-    // coming soon
+    if (data.role === 'operator' && !this.operators.has(data.operatorId)) {
+      this.reject(sessionId, 'session.identify', 'operator-not-found');
+      return;
+    }
+    this.sessions.set(sessionId, data);
   }
 
   private handleSnapshotRequest(sessionId: SessionId): void {
