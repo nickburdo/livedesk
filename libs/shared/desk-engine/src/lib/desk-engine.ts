@@ -2,16 +2,22 @@ import {
   ClientCommand,
   ClientCommandName,
   RejectionReason,
-  SessionRole,
   Snapshot,
 } from '@livedesk/models';
 import { Clock, Random, Scheduler } from './ports';
 import { DEFAULT_ENGINE_CONFIG, EngineConfig } from './engine-config';
-import { EngineEmitter, EngineListener, SessionId } from './engine-emitter';
+import {
+  EngineEmitter,
+  EngineEvent,
+  EngineListener,
+  SessionId,
+} from './engine-emitter';
 import { assertNever } from './assert-never';
 import { SessionTable } from './session-table';
 import { commandAccess } from './command-access';
 import { DeskState } from './desk-state';
+import { CommandContext, CommandData } from './commands/command-context';
+import { sessionIdentify } from './commands/session-identify';
 
 export interface EnginePorts {
   readonly clock: Clock;
@@ -19,15 +25,11 @@ export interface EnginePorts {
   readonly scheduler: Scheduler;
 }
 
-type CommandData<E extends ClientCommandName> = Extract<
-  ClientCommand,
-  { event: E }
->['data'];
-
 export class DeskEngine {
   private readonly emitter = new EngineEmitter();
   private readonly sessions = new SessionTable();
   private readonly state: DeskState;
+  private readonly commandContext: CommandContext;
 
   constructor(
     private readonly ports: EnginePorts,
@@ -35,6 +37,14 @@ export class DeskEngine {
   ) {
     const now = ports.clock.now();
     this.state = new DeskState(config.operators, now);
+    this.commandContext = {
+      state: this.state,
+      sessions: this.sessions,
+      clock: ports.clock,
+      emit: (event: EngineEvent) => this.emitter.emit(event),
+      reject: (sessionId, command, reason) =>
+        this.reject(sessionId, command, reason),
+    };
   }
 
   public subscribe(listener: EngineListener): () => void {
@@ -64,7 +74,7 @@ export class DeskEngine {
 
     switch (command.event) {
       case 'session.identify':
-        this.handleSessionIdentify(sessionId, command.data);
+        sessionIdentify(this.commandContext, sessionId, command.data);
         break;
       case 'snapshot.request':
         this.handleSnapshotRequest(sessionId);
@@ -96,14 +106,6 @@ export class DeskEngine {
       recipient: { kind: 'session', sessionId },
       event: { event: 'command.rejected', data: { command, reason } },
     });
-  }
-
-  private handleSessionIdentify(sessionId: SessionId, data: SessionRole): void {
-    if (data.role === 'operator' && !this.state.hasOperator(data.operatorId)) {
-      this.reject(sessionId, 'session.identify', 'operator-not-found');
-      return;
-    }
-    this.sessions.setRole(sessionId, data);
   }
 
   private handleSnapshotRequest(sessionId: SessionId): void {
