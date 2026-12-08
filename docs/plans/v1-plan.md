@@ -240,6 +240,7 @@
   **Выполнено 2026-12-08.** Обработчик `snapshotRequest` в `commands/snapshot-request.ts` отправляет снапшот через `emit` из контекста команды. Тесты: 1.
 - **3.10** Команда `assignment.set-mode` (только супервайзер), обработчик — `commands/assignment-set-mode.ts`. Событие `assignment.mode-changed`. Шаг стоит раньше команд с тикетами, чтобы их тесты могли переключить режим в `manual` и автоназначение (3.15) им не мешало.
   → Тесты по чеклисту, шаг 3.10.
+  **Выполнено 2026-12-08.** Обработчик `assignmentSetMode` в `commands/assignment-set-mode.ts`; у `DeskState` появились `getAssignmentMode` и `setAssignmentMode`. Тот же режим выполняется молча. Тесты: 2.
 - **3.11** Генератор тикетов по таймеру (`ticket-generator.ts`): случайные имя клиента, канал, приоритет. Событие `ticket.created`. Запуск и остановка движка: `start()` запускает таймеры, `stop()` снимает все.
   → Тесты по чеклисту, шаг 3.11.
 - **3.12** Команда `ticket.assign` по правилам P7, обработчик — `commands/ticket-assign.ts`. Оператор переходит в `busy`. События `ticket.assigned` и `operator.status-changed`. Тикеты для тестов создаёт генератор (3.11).

@@ -241,10 +241,10 @@
 
 Команду присылает супервайзер.
 
-- [ ] смена режима:
+- [x] смена режима:
   - `assignment.set-mode` с `manual` — ровно одно событие `assignment.mode-changed` с `{ mode: 'manual' }`, всем;
   - `getSnapshot().assignmentMode` равен `manual`;
-- [ ] тот же режим:
+- [x] тот же режим:
   - `assignment.set-mode` с `auto`, когда режим уже `auto`, — ни событий, ни отказа.
 
 ### Шаг 3.11. Генератор тикетов, `start()` и `stop()` — `desk-engine.ticket-generator.spec.ts`

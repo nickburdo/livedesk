@@ -29,4 +29,12 @@ export class DeskState {
   public hasOperator(operatorId: string): boolean {
     return this.operators.has(operatorId);
   }
+
+  public getAssignmentMode(): AssignmentMode {
+    return this.assignmentMode;
+  }
+
+  public setAssignmentMode(assignmentMode: AssignmentMode): void {
+    this.assignmentMode = assignmentMode;
+  }
 }

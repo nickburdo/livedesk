@@ -19,6 +19,7 @@ import { DeskState } from './desk-state';
 import { CommandContext } from './commands/command-context';
 import { sessionIdentify } from './commands/session-identify';
 import { snapshotRequest } from './commands/snapshot-request';
+import { assignmentSetMode } from './commands/assignment-set-mode';
 
 export interface EnginePorts {
   readonly clock: Clock;
@@ -83,8 +84,10 @@ export class DeskEngine {
       case 'ticket.assign':
       case 'ticket.close':
       case 'operator.set-status':
+        break; // handlers come in steps 3.12–3.14
       case 'assignment.set-mode':
-        break; // handlers come in steps 3.10, 3.12–3.14
+        assignmentSetMode(this.commandContext, command.data);
+        break;
 
       default:
         assertNever(command);
