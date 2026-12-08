@@ -12,6 +12,7 @@ import { Clock, Random, Scheduler } from './ports';
 import { DEFAULT_ENGINE_CONFIG, EngineConfig } from './engine-config';
 import { EngineEmitter, EngineListener, SessionId } from './engine-emitter';
 import { assertNever } from './assert-never';
+import { SessionTable } from './session-table';
 
 export interface EnginePorts {
   readonly clock: Clock;
@@ -42,7 +43,7 @@ export class DeskEngine {
   private readonly operators = new Map<string, Operator>();
   private assignmentMode: AssignmentMode = 'auto';
   private readonly emitter = new EngineEmitter();
-  private readonly sessions = new Map<SessionId, SessionRole | null>();
+  private readonly sessions = new SessionTable();
 
   constructor(
     private readonly ports: EnginePorts,
@@ -73,21 +74,21 @@ export class DeskEngine {
   }
 
   public connect(sessionId: SessionId): void {
-    if (this.sessions.has(sessionId)) return; // already open: keep its role
-    this.sessions.set(sessionId, null);
+    this.sessions.open(sessionId);
   }
 
   public disconnect(sessionId: SessionId): void {
-    this.sessions.delete(sessionId);
+    this.sessions.close(sessionId);
   }
 
   public handleCommand(sessionId: SessionId, command: ClientCommand): void {
-    if (!this.sessions.has(sessionId)) {
+    const session = this.sessions.find(sessionId);
+    if (session === undefined) {
       this.reject(sessionId, command.event, 'not-identified');
       return;
     }
 
-    const role = this.sessions.get(sessionId)?.role ?? null;
+    const role = session?.role;
 
     if (!COMMON_COMMANDS.includes(command.event) && !role) {
       this.reject(sessionId, command.event, 'not-identified');
@@ -140,7 +141,7 @@ export class DeskEngine {
       this.reject(sessionId, 'session.identify', 'operator-not-found');
       return;
     }
-    this.sessions.set(sessionId, data);
+    this.sessions.setRole(sessionId, data);
   }
 
   private handleSnapshotRequest(sessionId: SessionId): void {
