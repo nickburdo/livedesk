@@ -16,7 +16,7 @@ import { assertNever } from './assert-never';
 import { SessionTable } from './session-table';
 import { commandAccess } from './command-access';
 import { DeskState } from './desk-state';
-import { CommandContext, CommandData } from './commands/command-context';
+import { CommandContext } from './commands/command-context';
 import { sessionIdentify } from './commands/session-identify';
 
 export interface EnginePorts {
@@ -80,17 +80,10 @@ export class DeskEngine {
         this.handleSnapshotRequest(sessionId);
         break;
       case 'ticket.assign':
-        this.handleTicketAssign(sessionId, command.data);
-        break;
       case 'ticket.close':
-        this.handleTicketClose(sessionId, command.data);
-        break;
       case 'operator.set-status':
-        this.handleOperatorSetStatus(sessionId, command.data);
-        break;
       case 'assignment.set-mode':
-        this.handleAssignmentSetMode(sessionId, command.data);
-        break;
+        break; // handlers come in steps 3.10, 3.12–3.14
 
       default:
         assertNever(command);
@@ -116,33 +109,5 @@ export class DeskEngine {
         data: this.state.getSnapshot(),
       },
     });
-  }
-
-  private handleTicketAssign(
-    sessionId: SessionId,
-    data: CommandData<'ticket.assign'>,
-  ): void {
-    // coming soon
-  }
-
-  private handleTicketClose(
-    sessionId: SessionId,
-    data: CommandData<'ticket.close'>,
-  ): void {
-    // coming soon
-  }
-
-  private handleOperatorSetStatus(
-    sessionId: SessionId,
-    data: CommandData<'operator.set-status'>,
-  ): void {
-    // coming soon
-  }
-
-  private handleAssignmentSetMode(
-    sessionId: SessionId,
-    data: CommandData<'assignment.set-mode'>,
-  ): void {
-    // coming soon
   }
 }
