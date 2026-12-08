@@ -130,9 +130,9 @@
 
 ### Шаг 3.6. Приём команд — `desk-engine.spec.ts`
 
-- [ ] сессия без роли присылает команду, которой нужна роль (например `ticket.close`), и получает `command.rejected` с причиной `not-identified` и именем этой команды;
-- [ ] адресат этого отказа — только эта сессия: `recipient` равен `{ kind: 'session', sessionId }` с её номером;
-- [ ] `session.identify` и `snapshot.request` от сессии без роли не отклоняются.
+- [x] сессия без роли присылает команду, которой нужна роль (например `ticket.close`), и получает `command.rejected` с причиной `not-identified` и именем этой команды; адресат отказа — только эта сессия: `recipient` равен `{ kind: 'session', sessionId }` с её номером;
+- [x] `session.identify` и `snapshot.request` от сессии без роли не отклоняются;
+- [x] любая команда от сессии, которой нет в таблице (без `connect`), получает `not-identified`, в том числе `session.identify` и `snapshot.request`.
 
 ### Шаг 3.7. Команда `session.identify` — `desk-engine.spec.ts`
 

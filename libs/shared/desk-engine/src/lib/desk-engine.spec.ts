@@ -93,4 +93,78 @@ describe('DeskEngine', () => {
 
     expect(listener).not.toHaveBeenCalled();
   });
+
+  it("rejects with 'not-identified' a command that needs a role from a session without one", () => {
+    const engine = createEngine().engine;
+    const listener = vi.fn();
+    engine.subscribe(listener);
+    engine.connect('s1');
+    engine.handleCommand('s1', {
+      event: 'ticket.close',
+      data: { ticketId: 't1' },
+    });
+
+    expect(listener).toHaveBeenCalledExactlyOnceWith({
+      recipient: { kind: 'session', sessionId: 's1' },
+      event: {
+        event: 'command.rejected',
+        data: {
+          command: 'ticket.close',
+          reason: 'not-identified',
+        },
+      },
+    });
+  });
+
+  it("does not reject 'session.identify' and 'snapshot.request' from a session without a role", () => {
+    const engine = createEngine().engine;
+    const listener = vi.fn();
+    engine.subscribe(listener);
+    engine.connect('s1');
+    engine.handleCommand('s1', { event: 'snapshot.request', data: null });
+    engine.handleCommand('s1', {
+      event: 'session.identify',
+      data: { role: 'supervisor' },
+    });
+
+    const rejections = listener.mock.calls.filter(
+      ([output]) => output.event.event === 'command.rejected',
+    );
+    expect(rejections).toEqual([]);
+  });
+
+  it("rejects any command, including 'session.identify' and 'snapshot.request', from an unknown session with 'not-identified'", () => {
+    const engine = createEngine().engine;
+    const listener = vi.fn();
+    engine.subscribe(listener);
+    engine.handleCommand('s1', { event: 'snapshot.request', data: null });
+
+    expect(listener).toHaveBeenLastCalledWith({
+      recipient: { kind: 'session', sessionId: 's1' },
+      event: {
+        event: 'command.rejected',
+        data: {
+          command: 'snapshot.request',
+          reason: 'not-identified',
+        },
+      },
+    });
+
+    engine.handleCommand('s1', {
+      event: 'session.identify',
+      data: { role: 'supervisor' },
+    });
+
+    expect(listener).toHaveBeenLastCalledWith({
+      recipient: { kind: 'session', sessionId: 's1' },
+      event: {
+        event: 'command.rejected',
+        data: {
+          command: 'session.identify',
+          reason: 'not-identified',
+        },
+      },
+    });
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
 });
