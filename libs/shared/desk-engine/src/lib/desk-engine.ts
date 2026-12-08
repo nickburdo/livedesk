@@ -13,6 +13,7 @@ import { DEFAULT_ENGINE_CONFIG, EngineConfig } from './engine-config';
 import { EngineEmitter, EngineListener, SessionId } from './engine-emitter';
 import { assertNever } from './assert-never';
 import { SessionTable } from './session-table';
+import { commandAccess } from './command-access';
 
 export interface EnginePorts {
   readonly clock: Clock;
@@ -24,19 +25,6 @@ type CommandData<E extends ClientCommandName> = Extract<
   ClientCommand,
   { event: E }
 >['data'];
-
-// Commands any session may send, even without a role
-const COMMON_COMMANDS: readonly ClientCommandName[] = [
-  'session.identify',
-  'snapshot.request',
-];
-
-const ALLOWED_COMMANDS: Readonly<
-  Record<SessionRole['role'], readonly ClientCommandName[]>
-> = {
-  supervisor: [...COMMON_COMMANDS, 'ticket.assign', 'assignment.set-mode'],
-  operator: [...COMMON_COMMANDS, 'ticket.close', 'operator.set-status'],
-};
 
 export class DeskEngine {
   private readonly tickets = new Map<string, Ticket>();
@@ -83,20 +71,10 @@ export class DeskEngine {
 
   public handleCommand(sessionId: SessionId, command: ClientCommand): void {
     const session = this.sessions.find(sessionId);
-    if (session === undefined) {
-      this.reject(sessionId, command.event, 'not-identified');
-      return;
-    }
+    const rejectReason = commandAccess(session, command.event);
 
-    const role = session?.role;
-
-    if (!COMMON_COMMANDS.includes(command.event) && !role) {
-      this.reject(sessionId, command.event, 'not-identified');
-      return;
-    }
-
-    if (role && !ALLOWED_COMMANDS[role].includes(command.event)) {
-      this.reject(sessionId, command.event, 'forbidden-for-role');
+    if (rejectReason) {
+      this.reject(sessionId, command.event, rejectReason);
       return;
     }
 
