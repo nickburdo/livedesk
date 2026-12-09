@@ -67,3 +67,19 @@ export function getCreatedTickets(listener: Mock<EngineListener>) {
     ([output]) => output.event.event === 'ticket.created',
   );
 }
+
+export function startAndGenerateTicket() {
+  const { engine, listener, time } = startAndConnect('s1', [0]);
+  engine.start();
+  identify(engine, 's1', { role: 'supervisor' });
+  engine.handleCommand('s1', {
+    event: 'assignment.set-mode',
+    data: { mode: 'manual' },
+  });
+  engine.connect('s2');
+  identify(engine, 's2', { role: 'operator', operatorId: 'op-1' });
+  time.advance(3000);
+  listener.mockClear();
+
+  return { engine, listener, time };
+}

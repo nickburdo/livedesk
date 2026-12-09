@@ -30,6 +30,22 @@ export class DeskState {
     return this.operators.has(operatorId);
   }
 
+  public getOperator(operatorId: string): Operator | undefined {
+    return this.operators.get(operatorId);
+  }
+
+  public setOperator(operator: Operator): void {
+    this.operators.set(operator.id, operator);
+  }
+
+  public getTicket(ticketId: string): Ticket | undefined {
+    return this.tickets.get(ticketId);
+  }
+
+  public setTicket(ticket: Ticket): void {
+    this.tickets.set(ticket.id, ticket);
+  }
+
   public getAssignmentMode(): AssignmentMode {
     return this.assignmentMode;
   }

@@ -21,6 +21,7 @@ import { sessionIdentify } from './commands/session-identify';
 import { snapshotRequest } from './commands/snapshot-request';
 import { assignmentSetMode } from './commands/assignment-set-mode';
 import { TicketGenerator } from './ticket-generator';
+import { ticketAssign } from './commands/ticket-assign';
 
 export class DeskEngine {
   private readonly emitter = new EngineEmitter();
@@ -85,9 +86,11 @@ export class DeskEngine {
         snapshotRequest(this.commandContext, sessionId);
         break;
       case 'ticket.assign':
+        ticketAssign(this.commandContext, sessionId, command.data);
+        break;
       case 'ticket.close':
       case 'operator.set-status':
-        break; // handlers come in steps 3.12–3.14
+        break; // handlers come in steps 3.13–3.14
       case 'assignment.set-mode':
         assignmentSetMode(this.commandContext, command.data);
         break;
