@@ -37,4 +37,8 @@ export class DeskState {
   public setAssignmentMode(assignmentMode: AssignmentMode): void {
     this.assignmentMode = assignmentMode;
   }
+
+  public addTicket(ticket: Ticket): void {
+    this.tickets.set(ticket.id, ticket);
+  }
 }

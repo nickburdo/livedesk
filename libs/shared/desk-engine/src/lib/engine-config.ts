@@ -12,6 +12,8 @@ export interface OperatorSeed {
 export interface EngineConfig {
   // Operators that exist from the start
   readonly operators: readonly OperatorSeed[];
+  // Names the generator picks customers from
+  readonly customerNames: readonly string[];
   // Pause between two generated tickets
   readonly ticketInterval: DurationRange;
   // How long a simulated operator works on a ticket before closing it
@@ -34,6 +36,20 @@ export const DEFAULT_ENGINE_CONFIG: EngineConfig = {
     { id: 'op-4', name: 'Denis' },
     { id: 'op-5', name: 'Elena' },
     { id: 'op-6', name: 'Felix' },
+  ],
+  customerNames: [
+    'Olivia Brown',
+    'Liam Carter',
+    'Sophia Turner',
+    'Noah Mitchell',
+    'Emma Collins',
+    'Lucas Reed',
+    'Mia Foster',
+    'Ethan Hughes',
+    'Ava Morgan',
+    'Mason Price',
+    'Chloe Ward',
+    'James Cooper',
   ],
   ticketInterval: { minMs: 3_000, maxMs: 8_000 },
   handlingTime: { minMs: 15_000, maxMs: 45_000 },

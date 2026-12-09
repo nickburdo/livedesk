@@ -4,7 +4,7 @@ import {
   RejectionReason,
   Snapshot,
 } from '@livedesk/models';
-import { Clock, Random, Scheduler } from './ports';
+import { EnginePorts } from './ports';
 import { DEFAULT_ENGINE_CONFIG, EngineConfig } from './engine-config';
 import {
   EngineEmitter,
@@ -20,18 +20,14 @@ import { CommandContext } from './commands/command-context';
 import { sessionIdentify } from './commands/session-identify';
 import { snapshotRequest } from './commands/snapshot-request';
 import { assignmentSetMode } from './commands/assignment-set-mode';
-
-export interface EnginePorts {
-  readonly clock: Clock;
-  readonly random: Random;
-  readonly scheduler: Scheduler;
-}
+import { TicketGenerator } from './ticket-generator';
 
 export class DeskEngine {
   private readonly emitter = new EngineEmitter();
   private readonly sessions = new SessionTable();
   private readonly state: DeskState;
   private readonly commandContext: CommandContext;
+  private readonly ticketGenerator: TicketGenerator;
 
   constructor(
     private readonly ports: EnginePorts,
@@ -47,6 +43,13 @@ export class DeskEngine {
       reject: (sessionId, command, reason) =>
         this.reject(sessionId, command, reason),
     };
+    this.ticketGenerator = new TicketGenerator(
+      this.state,
+      this.ports,
+      (event: EngineEvent) => this.emitter.emit(event),
+      this.config.ticketInterval,
+      this.config.customerNames,
+    );
   }
 
   public subscribe(listener: EngineListener): () => void {
@@ -92,6 +95,14 @@ export class DeskEngine {
       default:
         assertNever(command);
     }
+  }
+
+  public start(): void {
+    this.ticketGenerator.start();
+  }
+
+  public stop(): void {
+    this.ticketGenerator.stop();
   }
 
   private reject(
