@@ -20,15 +20,11 @@ describe('DeskEngine TicketGenerator', () => {
     expect(getEvents(listener, 'ticket.created')).toHaveLength(0);
 
     time.advance(1);
-    const snapshot = engine.getSnapshot();
-    const newTicket = snapshot.tickets[0];
+    const created = getEvents(listener, 'ticket.created');
+    const newTicket = created[0].event.data;
 
-    expect(getEvents(listener, 'ticket.created')).toEqual([
-      {
-        recipient: { kind: 'all' },
-        event: { event: 'ticket.created', data: newTicket },
-      },
-    ]);
+    expect(created).toHaveLength(1);
+    expect(created[0].recipient).toEqual({ kind: 'all' });
     expect(newTicket.id).toBe('t-1');
     expect(newTicket.status).toBe('waiting');
     expect(newTicket.createdAt).toBe(time.now());

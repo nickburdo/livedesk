@@ -3,14 +3,32 @@ import {
   closeTicket,
   getAllEvents,
   getEvents,
-  ticketClosePrepare,
+  identify,
+  setAssignmentMode,
+  startAndConnect,
 } from './engine-test-kit';
 import { Operator, Ticket } from '@livedesk/models';
-import { DEFAULT_ENGINE_CONFIG } from './engine-config';
+import { DEFAULT_ENGINE_CONFIG, EngineConfig } from './engine-config';
 
 describe('DeskEngine ticket-close', () => {
+  function prepare(config: EngineConfig = DEFAULT_ENGINE_CONFIG) {
+    const { engine, listener, time } = startAndConnect('s1', [0], config);
+    identify(engine, 's1', { role: 'supervisor' });
+    setAssignmentMode(engine, 's1', 'manual');
+    engine.connect('s2');
+    identify(engine, 's2', { role: 'operator', operatorId: 'op-1' });
+    engine.connect('s3');
+    identify(engine, 's3', { role: 'operator', operatorId: 'op-2' });
+    engine.start();
+    time.advance(3000);
+    assignTicket(engine, 's1', 't-1', 'op-1');
+    listener.mockClear();
+
+    return { engine, listener, time };
+  }
+
   it('a close sends two events to all', () => {
-    const { engine, listener, time } = ticketClosePrepare();
+    const { engine, listener, time } = prepare();
     time.advance(1000);
     closeTicket(engine, 's2', 't-1');
     const snapshot = engine.getSnapshot();
@@ -78,7 +96,7 @@ describe('DeskEngine ticket-close', () => {
   it.each(REJECT_CASES)(
     `rejects if $name`,
     ({ before, session, ticketId, reject }) => {
-      const { engine, listener, time } = ticketClosePrepare();
+      const { engine, listener, time } = prepare();
       if (before === 'new ticket') {
         time.advance(3000);
       }
@@ -101,7 +119,7 @@ describe('DeskEngine ticket-close', () => {
   );
 
   it('keeps no more than closedTicketsLimit closed tickets', () => {
-    const { engine, time } = ticketClosePrepare({
+    const { engine, time } = prepare({
       ...DEFAULT_ENGINE_CONFIG,
       closedTicketsLimit: 2,
     });

@@ -1,9 +1,11 @@
 import { CommandContext, CommandData } from './command-context';
+import { autoAssign } from '../auto-assign';
 
 export function assignmentSetMode(
-  { state, emit }: CommandContext,
+  ctx: CommandContext,
   data: CommandData<'assignment.set-mode'>,
 ): void {
+  const { state, emit } = ctx;
   if (data.mode === state.getAssignmentMode()) return;
 
   state.setAssignmentMode(data.mode);
@@ -14,4 +16,8 @@ export function assignmentSetMode(
       data: { mode: data.mode },
     },
   });
+
+  if (data.mode === 'auto') {
+    autoAssign(ctx);
+  }
 }

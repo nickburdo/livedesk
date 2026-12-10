@@ -605,7 +605,9 @@
   - `assignment.set-mode` — если новый режим `auto`, после `assignment.mode-changed`;
   - симуляция и грейс-период — в шагах 3.16 и 3.17.
 
-  **Тесты:** функция выбора — напрямую; вызовы и отсутствие назначений в режиме `manual` — через движок. Чеклист появится в `docs/testing.md`, шаг 3.15.
+  **Тесты:** по чеклисту `docs/testing.md`, шаг 3.15: функция выбора — `auto-assign.spec.ts`, вызовы автоназначения — `desk-engine.auto-assign.spec.ts`.
+
+  **Выполнено 2026-12-10.** Функция выбора — `findTicketAndOperator`, попытка — `autoAssign`. Общая функция назначения — `helpers/assignTicketToOperator.ts`. Генератор получает `CommandContext` вместо `state` и `emit`. Тесты: 14.
 
 - **3.16** Симуляция виртуальных операторов. Файл — `simulation.ts`.
 

@@ -44,6 +44,22 @@ export function startAndConnect(
   return { engine, listener, time };
 }
 
+export function startAndGenerateTicket() {
+  const { engine, listener, time } = startAndConnect('s1', [0]);
+  engine.start();
+  identify(engine, 's1', { role: 'supervisor' });
+  engine.handleCommand('s1', {
+    event: 'assignment.set-mode',
+    data: { mode: 'manual' },
+  });
+  engine.connect('s2');
+  identify(engine, 's2', { role: 'operator', operatorId: 'op-1' });
+  time.advance(3000);
+  listener.mockClear();
+
+  return { engine, listener, time };
+}
+
 export function identify(
   engine: DeskEngine,
   sessionId: SessionId,
@@ -108,38 +124,4 @@ export function getEvents<N extends ServerEventName>(
   return getAllEvents(listener).filter(
     (output): output is EngineEventOf<N> => output.event.event === name,
   );
-}
-
-export function startAndGenerateTicket() {
-  const { engine, listener, time } = startAndConnect('s1', [0]);
-  engine.start();
-  identify(engine, 's1', { role: 'supervisor' });
-  engine.handleCommand('s1', {
-    event: 'assignment.set-mode',
-    data: { mode: 'manual' },
-  });
-  engine.connect('s2');
-  identify(engine, 's2', { role: 'operator', operatorId: 'op-1' });
-  time.advance(3000);
-  listener.mockClear();
-
-  return { engine, listener, time };
-}
-
-export function ticketClosePrepare(
-  config: EngineConfig = DEFAULT_ENGINE_CONFIG,
-) {
-  const { engine, listener, time } = startAndConnect('s1', [0], config);
-  identify(engine, 's1', { role: 'supervisor' });
-  setAssignmentMode(engine, 's1', 'manual');
-  engine.connect('s2');
-  identify(engine, 's2', { role: 'operator', operatorId: 'op-1' });
-  engine.connect('s3');
-  identify(engine, 's3', { role: 'operator', operatorId: 'op-2' });
-  engine.start();
-  time.advance(3000);
-  assignTicket(engine, 's1', 't-1', 'op-1');
-  listener.mockClear();
-
-  return { engine, listener, time };
 }

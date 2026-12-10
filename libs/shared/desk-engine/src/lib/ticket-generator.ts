@@ -1,17 +1,16 @@
-import { EngineEvent } from './engine-emitter';
-import { DeskState } from './desk-state';
 import { EnginePorts, TimerId } from './ports';
 import { Ticket, TicketChannel, TicketPriority } from '@livedesk/models';
 import { DurationRange } from './engine-config';
+import { CommandContext } from './commands/command-context';
+import { autoAssign } from './auto-assign';
 
 export class TicketGenerator {
   private timerId: TimerId | null = null;
   private nextTicketNumber = 1;
 
   constructor(
-    private readonly state: DeskState,
+    private readonly context: CommandContext,
     private readonly ports: EnginePorts,
-    private readonly emit: (event: EngineEvent) => void,
     private readonly ticketInterval: DurationRange,
     private readonly customerNames: readonly string[],
   ) {}
@@ -42,11 +41,12 @@ export class TicketGenerator {
         assignedAt: null,
         closedAt: null,
       };
-      this.state.addTicket(newTicket);
-      this.emit({
+      this.context.state.addTicket(newTicket);
+      this.context.emit({
         recipient: { kind: 'all' },
         event: { event: 'ticket.created', data: newTicket },
       });
+      autoAssign(this.context);
       this.timerId = null;
       this.scheduleNext();
     }, interval);

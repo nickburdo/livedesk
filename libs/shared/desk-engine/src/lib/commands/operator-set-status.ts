@@ -1,11 +1,13 @@
 import { CommandContext, CommandData } from './command-context';
 import { SessionId } from '../engine-emitter';
+import { autoAssign } from '../auto-assign';
 
 export function operatorSetStatus(
-  { state, sessions, clock, emit, reject }: CommandContext,
+  ctx: CommandContext,
   sessionId: SessionId,
   { status }: CommandData<'operator.set-status'>,
 ): void {
+  const { state, sessions, clock, emit, reject } = ctx;
   const sessionRole = sessions.find(sessionId);
 
   if (sessionRole?.role !== 'operator') return;
@@ -32,4 +34,8 @@ export function operatorSetStatus(
     recipient: { kind: 'all' },
     event: { event: 'operator.status-changed', data: updatedOperator },
   });
+
+  if (status === 'online') {
+    autoAssign(ctx);
+  }
 }

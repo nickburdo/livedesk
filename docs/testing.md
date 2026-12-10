@@ -415,3 +415,84 @@
   - время прокручено ещё на 9 000 мс — появились `t-2`, `t-3`, `t-4`;
   - `op-1` закрывает `t-1`; `s1` назначает `t-2` для `op-1`, `op-1` закрывает его; так же с `t-3`;
   - в снапшоте тикеты `t-2` и `t-3` в `closed` и `t-4` в `waiting`; `t-1` нет.
+
+### Шаг 3.15. Автоназначение
+
+Тестов два файла: функция выбора проверяется напрямую, вызовы автоназначения — через движок.
+
+#### Функция выбора — `auto-assign.spec.ts`
+
+**Подготовка:** тикеты и операторы создаются прямо в тесте, движок не нужен. Удобно завести два помощника в самом spec-файле: тикет в статусе `waiting` и оператор в статусе `online`, у которых можно переопределить нужные поля.
+
+В каждом тесте функция выбора получает список тикетов и список операторов; проверяется, какую пару она вернула.
+
+- [x] **`returns null when no ticket is waiting`**
+  - тикеты: один в `in_progress`, один в `closed`;
+  - операторы: один в `online`;
+  - результат — `null`.
+- [x] **`returns null when no operator is online`**
+  - тикеты: один в `waiting`;
+  - операторы: по одному в `busy`, `break`, `offline`;
+  - результат — `null`.
+- [x] **`picks the waiting ticket with the highest priority`**
+  - тикеты, все `waiting`, по порядку: `t-1` — `low`, `t-2` — `normal`, `t-3` — `high`;
+  - операторы: один в `online`;
+  - выбран `t-3`.
+- [x] **`picks the oldest ticket among equal priority`**
+  - тикеты, все `waiting` и `high`, по порядку: `t-1` — `createdAt` 2 000, `t-2` — `createdAt` 1 000;
+  - выбран `t-2`: он старше, хотя в списке второй.
+- [x] **`picks the earlier ticket in the list when priority and createdAt are equal`**
+  - тикеты, все `waiting`, `high`, `createdAt` 1 000, по порядку: `t-1`, `t-2`;
+  - выбран `t-1`.
+- [x] **`ignores tickets that are not waiting`**
+  - тикеты по порядку: `t-1` — `in_progress`, `high`; `t-2` — `waiting`, `low`;
+  - выбран `t-2`.
+- [x] **`picks the operator idle the longest`**
+  - операторы, все `online`, по порядку: `op-1` — `idleSince` 2 000, `op-2` — `idleSince` 1 000;
+  - выбран `op-2`: он свободен дольше, хотя в списке второй.
+- [x] **`picks the earlier operator in the list when idleSince is equal`**
+  - операторы, все `online`, `idleSince` 1 000, по порядку: `op-1`, `op-2`;
+  - выбран `op-1`.
+- [x] **`ignores operators that are not online`**
+  - операторы по порядку: `op-1` — `busy`, `op-2` — `break`, `op-3` — `online`;
+  - выбран `op-3`.
+
+#### Вызовы автоназначения — `desk-engine.auto-assign.spec.ts`
+
+**Подготовка** (в каждом тесте):
+1. Конфиг с двумя операторами: `op-1` (Anna) и `op-2` (Boris). Остальное — как в `DEFAULT_ENGINE_CONFIG`.
+2. Движок с `FakeRandom`, который всегда возвращает 0: тикет появляется каждые 3 000 мс, у всех тикетов приоритет `low`.
+3. Сессия `s1` отправляет `session.identify` с ролью `supervisor`.
+4. Сессия `s2` отправляет `session.identify` с ролью `operator` и `operatorId` `op-1`, сессия `s3` — то же с `operatorId` `op-2`.
+5. Режим — `auto` (так при создании движка). Тест, которому нужен `manual`, переключает его сам.
+
+У обоих операторов `idleSince` одинаковый — время создания движка, поэтому первым тикет получает `op-1`.
+
+«Назначение» ниже — два события подряд, оба всем: `ticket.assigned` (тикет в `in_progress`, назначен этому оператору) и `operator.status-changed` (оператор в `busy`, `currentTicketId` — этот тикет).
+
+- [x] **`assigns a new ticket in auto mode`**
+  - `start()`, время прокручено на 3 000 мс;
+  - события по порядку: `ticket.created` для `t-1`, назначение `t-1` для `op-1`.
+- [x] **`does not assign in manual mode`**
+  - `s1` присылает `assignment.set-mode` с режимом `manual`;
+  - `start()`, время прокручено на 3 000 мс;
+  - событие одно: `ticket.created` для `t-1`;
+  - `t-1` в снапшоте в `waiting`.
+- [x] **`switching to auto assigns waiting tickets`**
+  - `s1` переключает режим в `manual`;
+  - `start()`, время прокручено на 9 000 мс — `t-1`, `t-2`, `t-3` в `waiting`;
+  - слушатель очищен;
+  - `s1` переключает режим в `auto`;
+  - события по порядку: `assignment.mode-changed`, назначение `t-1` для `op-1`, назначение `t-2` для `op-2`;
+  - `t-3` в снапшоте в `waiting`: свободных операторов не осталось.
+- [x] **`a closed ticket frees the operator for a waiting ticket`**
+  - `start()`, время прокручено на 9 000 мс — `t-1` у `op-1`, `t-2` у `op-2`, `t-3` в `waiting`;
+  - слушатель очищен;
+  - `s2` (`op-1`) присылает `ticket.close` для `t-1`;
+  - события по порядку: `ticket.closed` для `t-1`, `operator.status-changed` (`op-1` в `online`), назначение `t-3` для `op-1`.
+- [x] **`an operator back online gets a waiting ticket`**
+  - `s2` (`op-1`) присылает `operator.set-status` с `break`;
+  - `start()`, время прокручено на 6 000 мс — `t-1` у `op-2`, `t-2` в `waiting`: `op-1` на перерыве;
+  - слушатель очищен;
+  - `s2` присылает `operator.set-status` с `online`;
+  - события по порядку: `operator.status-changed` (`op-1` в `online`), назначение `t-2` для `op-1`.

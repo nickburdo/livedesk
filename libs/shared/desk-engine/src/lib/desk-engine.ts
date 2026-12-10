@@ -51,9 +51,8 @@ export class DeskEngine {
         this.reject(sessionId, command, reason),
     };
     this.ticketGenerator = new TicketGenerator(
-      this.state,
+      this.commandContext,
       this.ports,
-      (event: EngineEvent) => this.emitter.emit(event),
       this.config.ticketInterval,
       this.config.customerNames,
     );
