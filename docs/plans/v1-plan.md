@@ -557,14 +557,25 @@
 
   **Возвращает:** void
 
+  **Лимит закрытых тикетов** (`desk-state.ts`, `desk-engine.ts`)
+
+  - `DeskEngine` передаёт `config.closedTicketsLimit` третьим аргументом в конструктор `DeskState`
+  - `DeskState` хранит список id закрытых тикетов в порядке закрытия
+  - `setTicket`: если записан тикет в статусе `closed`:
+    - добавляет его id в конец списка
+    - если в списке больше `closedTicketsLimit` id, убирает первый и удаляет этот тикет из тикетов
+  - событий об удалении нет
+
   **Дополнительно:**
 
   - в `DeskEngine.handleCommand`, в ветке `case 'ticket.close'`, вызвать обработчик: `ticketClose(this.commandContext, sessionId, command.data)`
-  - `DeskState` хранит не больше `closedTicketsLimit` закрытых тикетов (лимит получает в конструкторе). Когда закрытых становится больше, удаляет тот, что закрыт раньше всех. Событий об удалении нет.
+  - после обработчика и его тестов — отдельным коммитом (`refactor`): тесты движка переходят на помощники `getAllEvents` (все события слушателя) и `getEvents` (события с заданным именем) из `engine-test-kit.ts`; помощники `getRejections` и `getCreatedTickets` удаляются. Поведение не меняется, новых тестов нет.
 
   **Позже:** с шага 3.15 после событий движок пробует автоназначение.
 
   **Тесты:** по чеклисту `docs/testing.md`, шаг 3.14.
+
+  **Выполнено 2026-12-10.** Обработчик `ticketClose` в `commands/ticket-close.ts`, лимит закрытых — в `DeskState.setTicket`. В ките новые помощники: `setAssignmentMode`, `assignTicket`, `closeTicket`, `getAllEvents`, `getEvents`, `ticketClosePrepare`; `startAndConnect` принимает конфиг. В `models` добавлен тип `ServerEventName` (`ServerEvent['event']`). Тесты: 6. Рефакторинг помощников в тестах — отдельным коммитом.
 
 - **3.15** Автоназначение. Файл — `auto-assign.ts`.
 

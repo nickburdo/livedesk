@@ -23,6 +23,7 @@ import { assignmentSetMode } from './commands/assignment-set-mode';
 import { TicketGenerator } from './ticket-generator';
 import { ticketAssign } from './commands/ticket-assign';
 import { operatorSetStatus } from './commands/operator-set-status';
+import { ticketClose } from './commands/ticket-close';
 
 export class DeskEngine {
   private readonly emitter = new EngineEmitter();
@@ -36,7 +37,11 @@ export class DeskEngine {
     private readonly config: EngineConfig = DEFAULT_ENGINE_CONFIG,
   ) {
     const now = ports.clock.now();
-    this.state = new DeskState(config.operators, now);
+    this.state = new DeskState(
+      config.operators,
+      now,
+      config.closedTicketsLimit,
+    );
     this.commandContext = {
       state: this.state,
       sessions: this.sessions,
@@ -90,7 +95,8 @@ export class DeskEngine {
         ticketAssign(this.commandContext, sessionId, command.data);
         break;
       case 'ticket.close':
-        break; // handlers come in step 3.14
+        ticketClose(this.commandContext, sessionId, command.data);
+        break;
       case 'operator.set-status':
         operatorSetStatus(this.commandContext, sessionId, command.data);
         break;

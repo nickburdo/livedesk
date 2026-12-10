@@ -5,8 +5,13 @@ export class DeskState {
   private readonly tickets = new Map<string, Ticket>();
   private readonly operators = new Map<string, Operator>();
   private assignmentMode: AssignmentMode = 'auto';
+  private readonly closedTicketIds: string[] = [];
 
-  constructor(operators: readonly OperatorSeed[], now: number) {
+  constructor(
+    operators: readonly OperatorSeed[],
+    now: number,
+    private readonly closedTicketsLimit: number,
+  ) {
     for (const seed of operators) {
       this.operators.set(seed.id, {
         id: seed.id,
@@ -44,6 +49,14 @@ export class DeskState {
 
   public setTicket(ticket: Ticket): void {
     this.tickets.set(ticket.id, ticket);
+
+    if (ticket.status === 'closed') {
+      this.closedTicketIds.push(ticket.id);
+      if (this.closedTicketIds.length > this.closedTicketsLimit) {
+        const idToDelete = this.closedTicketIds.shift();
+        this.tickets.delete(idToDelete ?? '');
+      }
+    }
   }
 
   public getAssignmentMode(): AssignmentMode {

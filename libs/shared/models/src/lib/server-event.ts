@@ -46,3 +46,4 @@ export const ServerEvent = z.discriminatedUnion('event', [
     .readonly(),
 ]);
 export type ServerEvent = z.infer<typeof ServerEvent>;
+export type ServerEventName = ServerEvent['event'];

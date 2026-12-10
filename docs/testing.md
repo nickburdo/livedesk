@@ -388,7 +388,7 @@
 
 Команды `ticket.close` присылает `s2` (`op-1`), если в тесте не сказано иное.
 
-- [ ] **`a close sends two events to all`**
+- [x] **`a close sends two events to all`**
   - время прокручено на 1 000 мс — чтобы `closedAt` отличался от `assignedAt`;
   - `ticket.close`: `t-1`;
   - слушатель вызван ровно 2 раза, оба раза адресат «всем», по порядку:
@@ -396,7 +396,7 @@
     2. `operator.status-changed` — в `data` оператор `op-1` из снапшота;
   - у `t-1`: `status` — `closed`, `closedAt` — текущее время, `assignedOperatorId` — `op-1`, `assignedAt` — время назначения (3 000 мс после создания движка);
   - у `op-1`: `status` — `online`, `currentTicketId` — `null`, `idleSince` — текущее время.
-- [ ] **`rejects if $name`** (`it.each`)
+- [x] **`rejects if $name`** (`it.each`)
 
   | `$name` | Перед командой | Кто присылает | `ticketId` | Отказ |
   |---|---|---|---|---|
@@ -410,7 +410,7 @@
   - `ticket.close` из сессии строки;
   - ровно один отказ: `command.rejected` только этой сессии, причина из строки;
   - снапшот равен запомненному.
-- [ ] **`keeps no more than closedTicketsLimit closed tickets`**
+- [x] **`keeps no more than closedTicketsLimit closed tickets`**
   - подготовка та же, но конфиг с `closedTicketsLimit: 2`;
   - время прокручено ещё на 9 000 мс — появились `t-2`, `t-3`, `t-4`;
   - `op-1` закрывает `t-1`; `s1` назначает `t-2` для `op-1`, `op-1` закрывает его; так же с `t-3`;
