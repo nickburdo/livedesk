@@ -1,6 +1,7 @@
 import {
-  getRejectEvent,
-  getRejections,
+  getAllEvents,
+  getEvents,
+  rejectEvent,
   startAndGenerateTicket,
 } from './engine-test-kit';
 import { RejectionReason } from '@livedesk/models';
@@ -26,19 +27,15 @@ describe('DeskEngine ticketAssign', () => {
     const operator = snapshot.operators.find(({ id }) => id === 'op-1');
 
     // The events carry the same ticket and operator the engine now stores
-    expect(listener.mock.calls).toEqual([
-      [
-        {
-          recipient: { kind: 'all' },
-          event: { event: 'ticket.assigned', data: ticket },
-        },
-      ],
-      [
-        {
-          recipient: { kind: 'all' },
-          event: { event: 'operator.status-changed', data: operator },
-        },
-      ],
+    expect(getAllEvents(listener)).toEqual([
+      {
+        recipient: { kind: 'all' },
+        event: { event: 'ticket.assigned', data: ticket },
+      },
+      {
+        recipient: { kind: 'all' },
+        event: { event: 'operator.status-changed', data: operator },
+      },
     ]);
     expect(ticket).toMatchObject({
       status: 'in_progress',
@@ -85,8 +82,8 @@ describe('DeskEngine ticketAssign', () => {
         },
       });
 
-      expect(getRejections(listener)).toEqual([
-        [getRejectEvent('s1', 'ticket.assign', reason)],
+      expect(getEvents(listener, 'command.rejected')).toEqual([
+        rejectEvent('s1', 'ticket.assign', reason),
       ]);
       expect(engine.getSnapshot()).toEqual(before);
     },
@@ -133,8 +130,8 @@ describe('DeskEngine ticketAssign', () => {
         },
       });
 
-      expect(getRejections(listener)).toEqual([
-        [getRejectEvent('s1', 'ticket.assign', reason)],
+      expect(getEvents(listener, 'command.rejected')).toEqual([
+        rejectEvent('s1', 'ticket.assign', reason),
       ]);
       expect(engine.getSnapshot()).toEqual(before);
     },

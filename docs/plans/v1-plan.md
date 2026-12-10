@@ -575,7 +575,7 @@
 
   **Тесты:** по чеклисту `docs/testing.md`, шаг 3.14.
 
-  **Выполнено 2026-12-10.** Обработчик `ticketClose` в `commands/ticket-close.ts`, лимит закрытых — в `DeskState.setTicket`. В ките новые помощники: `setAssignmentMode`, `assignTicket`, `closeTicket`, `getAllEvents`, `getEvents`, `ticketClosePrepare`; `startAndConnect` принимает конфиг. В `models` добавлен тип `ServerEventName` (`ServerEvent['event']`). Тесты: 6. Рефакторинг помощников в тестах — отдельным коммитом.
+  **Выполнено 2026-12-10.** Обработчик `ticketClose` в `commands/ticket-close.ts`, лимит закрытых — в `DeskState.setTicket`. В ките новые помощники: `setAssignmentMode`, `assignTicket`, `closeTicket`, `getAllEvents`, `getEvents`, `ticketClosePrepare`; `startAndConnect` принимает конфиг. В `models` добавлен тип `ServerEventName` (`ServerEvent['event']`). Тесты: 6. Рефакторинг помощников в тестах — отдельным коммитом: тесты читают события через `getAllEvents` и `getEvents`, `getRejections` и `getCreatedTickets` удалены, `getRejectEvent` переименован в `rejectEvent`.
 
 - **3.15** Автоназначение. Файл — `auto-assign.ts`.
 

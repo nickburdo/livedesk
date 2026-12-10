@@ -1,8 +1,8 @@
 import {
   createEngine,
-  getRejectEvent,
-  getRejections,
+  getEvents,
   identify,
+  rejectEvent,
   startAndConnect,
 } from './engine-test-kit';
 
@@ -34,7 +34,7 @@ describe('DeskEngine session', () => {
     });
 
     expect(listener).toHaveBeenCalledExactlyOnceWith(
-      getRejectEvent('s1', 'ticket.close', 'not-identified'),
+      rejectEvent('s1', 'ticket.close', 'not-identified'),
     );
   });
 
@@ -43,7 +43,7 @@ describe('DeskEngine session', () => {
     engine.handleCommand('s1', { event: 'snapshot.request', data: null });
     identify(engine, 's1', { role: 'supervisor' });
 
-    expect(getRejections(listener)).toEqual([]);
+    expect(getEvents(listener, 'command.rejected')).toEqual([]);
   });
 
   it("rejects any command, including 'session.identify' and 'snapshot.request', from an unknown session with 'not-identified'", () => {
@@ -53,13 +53,13 @@ describe('DeskEngine session', () => {
     engine.handleCommand('s1', { event: 'snapshot.request', data: null });
 
     expect(listener).toHaveBeenLastCalledWith(
-      getRejectEvent('s1', 'snapshot.request', 'not-identified'),
+      rejectEvent('s1', 'snapshot.request', 'not-identified'),
     );
 
     identify(engine, 's1', { role: 'supervisor' });
 
     expect(listener).toHaveBeenLastCalledWith(
-      getRejectEvent('s1', 'session.identify', 'not-identified'),
+      rejectEvent('s1', 'session.identify', 'not-identified'),
     );
     expect(listener).toHaveBeenCalledTimes(2);
   });
@@ -73,7 +73,7 @@ describe('DeskEngine session', () => {
     });
 
     expect(listener).toHaveBeenCalledExactlyOnceWith(
-      getRejectEvent('s1', 'ticket.close', 'forbidden-for-role'),
+      rejectEvent('s1', 'ticket.close', 'forbidden-for-role'),
     );
   });
 
@@ -86,7 +86,7 @@ describe('DeskEngine session', () => {
     });
 
     expect(listener).toHaveBeenCalledExactlyOnceWith(
-      getRejectEvent('s1', 'assignment.set-mode', 'forbidden-for-role'),
+      rejectEvent('s1', 'assignment.set-mode', 'forbidden-for-role'),
     );
   });
 
@@ -95,7 +95,7 @@ describe('DeskEngine session', () => {
     identify(engine, 's1', { role: 'operator', operatorId: 'op-404' });
 
     expect(listener).toHaveBeenCalledExactlyOnceWith(
-      getRejectEvent('s1', 'session.identify', 'operator-not-found'),
+      rejectEvent('s1', 'session.identify', 'operator-not-found'),
     );
   });
 
@@ -104,7 +104,7 @@ describe('DeskEngine session', () => {
     identify(engine, 's1', { role: 'operator', operatorId: 'op-404' });
 
     expect(listener).toHaveBeenLastCalledWith(
-      getRejectEvent('s1', 'session.identify', 'operator-not-found'),
+      rejectEvent('s1', 'session.identify', 'operator-not-found'),
     );
 
     engine.handleCommand('s1', {
@@ -113,7 +113,7 @@ describe('DeskEngine session', () => {
     });
 
     expect(listener).toHaveBeenLastCalledWith(
-      getRejectEvent('s1', 'ticket.close', 'not-identified'),
+      rejectEvent('s1', 'ticket.close', 'not-identified'),
     );
   });
 
@@ -123,7 +123,7 @@ describe('DeskEngine session', () => {
     identify(engine, 's1', { role: 'operator', operatorId: 'op-404' });
 
     expect(listener).toHaveBeenLastCalledWith(
-      getRejectEvent('s1', 'session.identify', 'operator-not-found'),
+      rejectEvent('s1', 'session.identify', 'operator-not-found'),
     );
 
     listener.mockClear();
@@ -132,7 +132,7 @@ describe('DeskEngine session', () => {
       data: { mode: 'manual' },
     });
 
-    expect(getRejections(listener)).toEqual([]);
+    expect(getEvents(listener, 'command.rejected')).toEqual([]);
   });
 
   it("emits no events on a successful 'session.identify'", () => {
@@ -154,7 +154,7 @@ describe('DeskEngine session', () => {
     });
 
     expect(listener).toHaveBeenLastCalledWith(
-      getRejectEvent('s1', 'ticket.close', 'forbidden-for-role'),
+      rejectEvent('s1', 'ticket.close', 'forbidden-for-role'),
     );
   });
 
@@ -168,6 +168,6 @@ describe('DeskEngine session', () => {
       data: { mode: 'manual' },
     });
 
-    expect(getRejections(listener)).toEqual([]);
+    expect(getEvents(listener, 'command.rejected')).toEqual([]);
   });
 });

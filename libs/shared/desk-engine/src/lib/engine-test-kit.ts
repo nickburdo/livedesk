@@ -86,7 +86,7 @@ export function closeTicket(
   });
 }
 
-export function getRejectEvent(
+export function rejectEvent(
   sessionId: SessionId,
   command: ClientCommandName,
   reason: RejectionReason,
@@ -107,18 +107,6 @@ export function getEvents<N extends ServerEventName>(
 ): EngineEventOf<N>[] {
   return getAllEvents(listener).filter(
     (output): output is EngineEventOf<N> => output.event.event === name,
-  );
-}
-
-export function getRejections(listener: Mock<EngineListener>) {
-  return listener.mock.calls.filter(
-    ([output]) => output.event.event === 'command.rejected',
-  );
-}
-
-export function getCreatedTickets(listener: Mock<EngineListener>) {
-  return listener.mock.calls.filter(
-    ([output]) => output.event.event === 'ticket.created',
   );
 }
 

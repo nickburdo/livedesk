@@ -1,4 +1,4 @@
-import { getCreatedTickets, startAndConnect } from './engine-test-kit';
+import { getEvents, startAndConnect } from './engine-test-kit';
 import { Ticket } from '@livedesk/models';
 import { DEFAULT_ENGINE_CONFIG } from './engine-config';
 
@@ -8,7 +8,7 @@ describe('DeskEngine TicketGenerator', () => {
     time.advance(10_000);
     const snapshot = engine.getSnapshot();
 
-    expect(getCreatedTickets(listener)).toHaveLength(0);
+    expect(getEvents(listener, 'ticket.created')).toHaveLength(0);
     expect(snapshot.tickets).toEqual([]);
   });
 
@@ -17,19 +17,17 @@ describe('DeskEngine TicketGenerator', () => {
     engine.start();
     time.advance(2999);
 
-    expect(getCreatedTickets(listener)).toHaveLength(0);
+    expect(getEvents(listener, 'ticket.created')).toHaveLength(0);
 
     time.advance(1);
     const snapshot = engine.getSnapshot();
     const newTicket = snapshot.tickets[0];
 
-    expect(getCreatedTickets(listener)).toEqual([
-      [
-        {
-          recipient: { kind: 'all' },
-          event: { event: 'ticket.created', data: newTicket },
-        },
-      ],
+    expect(getEvents(listener, 'ticket.created')).toEqual([
+      {
+        recipient: { kind: 'all' },
+        event: { event: 'ticket.created', data: newTicket },
+      },
     ]);
     expect(newTicket.id).toBe('t-1');
     expect(newTicket.status).toBe('waiting');
@@ -50,7 +48,7 @@ describe('DeskEngine TicketGenerator', () => {
     const snapshot = engine.getSnapshot();
     const ticketIds = snapshot.tickets.map((ticket) => ticket.id);
 
-    expect(getCreatedTickets(listener)).toHaveLength(3);
+    expect(getEvents(listener, 'ticket.created')).toHaveLength(3);
     expect(ticketIds).toEqual(['t-1', 't-2', 't-3']);
   });
 
@@ -61,7 +59,7 @@ describe('DeskEngine TicketGenerator', () => {
     const snapshot = engine.getSnapshot();
     const newTicket = snapshot.tickets[0];
 
-    expect(getCreatedTickets(listener)).toHaveLength(1);
+    expect(getEvents(listener, 'ticket.created')).toHaveLength(1);
     expect(newTicket.channel).toBe('chat');
     expect(newTicket.priority).toBe('high');
     expect(newTicket.customerName).toBe(
@@ -75,7 +73,7 @@ describe('DeskEngine TicketGenerator', () => {
     engine.start();
     time.advance(3000);
 
-    expect(getCreatedTickets(listener)).toHaveLength(1);
+    expect(getEvents(listener, 'ticket.created')).toHaveLength(1);
   });
 
   it('after stop the generator does not generate tickets', () => {
@@ -85,7 +83,7 @@ describe('DeskEngine TicketGenerator', () => {
     engine.stop();
     time.advance(10_000);
 
-    expect(getCreatedTickets(listener)).toHaveLength(1);
+    expect(getEvents(listener, 'ticket.created')).toHaveLength(1);
   });
 
   it('after stop, the start starts the generator', () => {
@@ -95,6 +93,6 @@ describe('DeskEngine TicketGenerator', () => {
     engine.start();
     time.advance(3000);
 
-    expect(getCreatedTickets(listener)).toHaveLength(1);
+    expect(getEvents(listener, 'ticket.created')).toHaveLength(1);
   });
 });

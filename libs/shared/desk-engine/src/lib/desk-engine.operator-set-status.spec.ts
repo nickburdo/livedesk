@@ -1,4 +1,8 @@
-import { getRejections, startAndGenerateTicket } from './engine-test-kit';
+import {
+  getAllEvents,
+  getEvents,
+  startAndGenerateTicket,
+} from './engine-test-kit';
 import { OperatorStatus } from '@livedesk/models';
 
 describe('DeskEngine operator.set-status', () => {
@@ -15,13 +19,13 @@ describe('DeskEngine operator.set-status', () => {
         event: 'operator.set-status',
         data: { status },
       });
-      const result = listener.mock.calls;
+      const result = getAllEvents(listener);
       const operator = engine
         .getSnapshot()
         .operators.find((operator) => operator.id === 'op-1');
 
       expect(result).toHaveLength(1);
-      expect(result[0][0]).toMatchObject({
+      expect(result[0]).toMatchObject({
         event: {
           data: operator,
           event: 'operator.status-changed',
@@ -50,13 +54,13 @@ describe('DeskEngine operator.set-status', () => {
       event: 'operator.set-status',
       data: { status: 'online' },
     });
-    const result = listener.mock.calls;
+    const result = getAllEvents(listener);
     const operator = engine
       .getSnapshot()
       .operators.find((operator) => operator.id === 'op-1');
 
     expect(result).toHaveLength(1);
-    expect(result[0][0]).toMatchObject({
+    expect(result[0]).toMatchObject({
       event: {
         data: operator,
         event: 'operator.status-changed',
@@ -93,10 +97,10 @@ describe('DeskEngine operator.set-status', () => {
       event: 'operator.set-status',
       data: { status: 'break' },
     });
-    const result = getRejections(listener);
+    const result = getEvents(listener, 'command.rejected');
 
     expect(result).toHaveLength(1);
-    expect(result[0][0]).toMatchObject({
+    expect(result[0]).toMatchObject({
       event: {
         data: {
           reason: 'operator-busy',
