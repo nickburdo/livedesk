@@ -1,4 +1,4 @@
-import { Clock, Scheduler, TimerId } from './ports';
+import { Clock, Scheduler, TimerId } from '../ports/ports';
 
 interface Alarm {
   id: TimerId;

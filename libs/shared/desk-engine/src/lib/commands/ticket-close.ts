@@ -1,7 +1,7 @@
 import { CommandContext, CommandData } from './command-context';
-import { SessionId } from '../engine-emitter';
+import { SessionId } from '../events/engine-emitter';
 import { Operator, Ticket } from '@livedesk/models';
-import { autoAssign } from '../auto-assign';
+import { autoAssign } from '../assignment/auto-assign';
 
 export function ticketClose(
   ctx: CommandContext,

@@ -3,10 +3,10 @@ import {
   ClientCommandName,
   RejectionReason,
 } from '@livedesk/models';
-import { DeskState } from '../desk-state';
-import { SessionTable } from '../session-table';
-import { EngineEvent, SessionId } from '../engine-emitter';
-import { Clock } from '../ports';
+import { DeskState } from '../state/desk-state';
+import { SessionTable } from '../sessions/session-table';
+import { EngineEvent, SessionId } from '../events/engine-emitter';
+import { Clock } from '../ports/ports';
 
 export type CommandData<E extends ClientCommandName> = Extract<
   ClientCommand,

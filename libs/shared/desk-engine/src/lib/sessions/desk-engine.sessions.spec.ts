@@ -4,7 +4,7 @@ import {
   identify,
   rejectEvent,
   startAndConnect,
-} from './engine-test-kit';
+} from '../testing/engine-test-kit';
 
 describe('DeskEngine session', () => {
   it('`connect` and `disconnect` do not trigger events', () => {

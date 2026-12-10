@@ -4,9 +4,9 @@ import {
   identify,
   setAssignmentMode,
   startAndConnect,
-} from './engine-test-kit';
-import { DEFAULT_ENGINE_CONFIG } from './engine-config';
-import { EngineEvent } from './engine-emitter';
+} from '../testing/engine-test-kit';
+import { DEFAULT_ENGINE_CONFIG } from '../engine-config';
+import { EngineEvent } from '../events/engine-emitter';
 
 describe('DeskEngine auto-assign', () => {
   function prepare() {

@@ -1,6 +1,6 @@
-import { getEvents, startAndConnect } from './engine-test-kit';
+import { getEvents, startAndConnect } from '../testing/engine-test-kit';
 import { Ticket } from '@livedesk/models';
-import { DEFAULT_ENGINE_CONFIG } from './engine-config';
+import { DEFAULT_ENGINE_CONFIG } from '../engine-config';
 
 describe('DeskEngine TicketGenerator', () => {
   it('does not generate tickets without start', () => {

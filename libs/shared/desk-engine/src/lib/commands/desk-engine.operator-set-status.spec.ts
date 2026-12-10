@@ -2,7 +2,7 @@ import {
   getAllEvents,
   getEvents,
   startAndGenerateTicket,
-} from './engine-test-kit';
+} from '../testing/engine-test-kit';
 import { OperatorStatus } from '@livedesk/models';
 
 describe('DeskEngine operator.set-status', () => {

@@ -1,4 +1,4 @@
-import { identify, startAndConnect } from './engine-test-kit';
+import { identify, startAndConnect } from '../testing/engine-test-kit';
 
 describe('DeskEngine assignment.set-mode', () => {
   it('changes mode', () => {

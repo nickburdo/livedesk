@@ -1,5 +1,5 @@
 import { CommandContext, CommandData } from './command-context';
-import { autoAssign } from '../auto-assign';
+import { autoAssign } from '../assignment/auto-assign';
 
 export function assignmentSetMode(
   ctx: CommandContext,

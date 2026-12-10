@@ -1,8 +1,8 @@
-import { EnginePorts, TimerId } from './ports';
+import { EnginePorts, TimerId } from '../ports/ports';
 import { Ticket, TicketChannel, TicketPriority } from '@livedesk/models';
-import { DurationRange } from './engine-config';
-import { CommandContext } from './commands/command-context';
-import { autoAssign } from './auto-assign';
+import { DurationRange } from '../engine-config';
+import { CommandContext } from '../commands/command-context';
+import { autoAssign } from '../assignment/auto-assign';
 
 export class TicketGenerator {
   private timerId: TimerId | null = null;

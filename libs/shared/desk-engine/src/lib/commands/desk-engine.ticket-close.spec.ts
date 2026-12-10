@@ -6,9 +6,9 @@ import {
   identify,
   setAssignmentMode,
   startAndConnect,
-} from './engine-test-kit';
+} from '../testing/engine-test-kit';
 import { Operator, Ticket } from '@livedesk/models';
-import { DEFAULT_ENGINE_CONFIG, EngineConfig } from './engine-config';
+import { DEFAULT_ENGINE_CONFIG, EngineConfig } from '../engine-config';
 
 describe('DeskEngine ticket-close', () => {
   function prepare(config: EngineConfig = DEFAULT_ENGINE_CONFIG) {

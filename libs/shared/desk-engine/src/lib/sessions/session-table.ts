@@ -1,5 +1,5 @@
 import { SessionRole } from '@livedesk/models';
-import { SessionId } from './engine-emitter';
+import { SessionId } from '../events/engine-emitter';
 
 export class SessionTable {
   private readonly sessions = new Map<SessionId, SessionRole | null>();

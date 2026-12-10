@@ -1,5 +1,5 @@
 import { CommandContext, CommandData } from './command-context';
-import { SessionId } from '../engine-emitter';
+import { SessionId } from '../events/engine-emitter';
 
 export function sessionIdentify(
   { state, sessions, reject }: CommandContext,

@@ -4,23 +4,23 @@ import {
   RejectionReason,
   Snapshot,
 } from '@livedesk/models';
-import { EnginePorts } from './ports';
+import { EnginePorts } from './ports/ports';
 import { DEFAULT_ENGINE_CONFIG, EngineConfig } from './engine-config';
 import {
   EngineEmitter,
   EngineEvent,
   EngineListener,
   SessionId,
-} from './engine-emitter';
-import { assertNever } from './assert-never';
-import { SessionTable } from './session-table';
-import { commandAccess } from './command-access';
-import { DeskState } from './desk-state';
+} from './events/engine-emitter';
+import { assertNever } from './utils/assert-never';
+import { SessionTable } from './sessions/session-table';
+import { commandAccess } from './sessions/command-access';
+import { DeskState } from './state/desk-state';
 import { CommandContext } from './commands/command-context';
 import { sessionIdentify } from './commands/session-identify';
 import { snapshotRequest } from './commands/snapshot-request';
 import { assignmentSetMode } from './commands/assignment-set-mode';
-import { TicketGenerator } from './ticket-generator';
+import { TicketGenerator } from './simulation/ticket-generator';
 import { ticketAssign } from './commands/ticket-assign';
 import { operatorSetStatus } from './commands/operator-set-status';
 import { ticketClose } from './commands/ticket-close';

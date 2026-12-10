@@ -1,6 +1,6 @@
 import { Operator, Ticket } from '@livedesk/models';
-import { CommandContext } from './commands/command-context';
-import { assignTicketToOperator } from './helpers/assignTicketToOperator';
+import { CommandContext } from '../commands/command-context';
+import { assignTicketToOperator } from './assign-ticket-to-operator';
 
 type OperatorWithIdleSince = Operator & { idleSince: number };
 

@@ -1,6 +1,6 @@
 import { CommandContext, CommandData } from './command-context';
-import { SessionId } from '../engine-emitter';
-import { assignTicketToOperator } from '../helpers/assignTicketToOperator';
+import { SessionId } from '../events/engine-emitter';
+import { assignTicketToOperator } from '../assignment/assign-ticket-to-operator';
 
 export function ticketAssign(
   ctx: CommandContext,

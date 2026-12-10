@@ -1,4 +1,4 @@
-import { Random } from './ports';
+import { Random } from '../ports/ports';
 
 export class FakeRandom implements Random {
   private counter = 0;

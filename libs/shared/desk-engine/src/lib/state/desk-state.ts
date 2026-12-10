@@ -1,5 +1,5 @@
 import { AssignmentMode, Operator, Snapshot, Ticket } from '@livedesk/models';
-import { OperatorSeed } from './engine-config';
+import { OperatorSeed } from '../engine-config';
 
 export class DeskState {
   private readonly tickets = new Map<string, Ticket>();
