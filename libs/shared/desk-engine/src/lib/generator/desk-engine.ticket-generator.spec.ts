@@ -91,4 +91,36 @@ describe('DeskEngine TicketGenerator', () => {
 
     expect(getEvents(listener, 'ticket.created')).toHaveLength(1);
   });
+
+  it('stop() from a listener stops the generator', () => {
+    const { engine, listener, time } = startAndConnect('s1', [0]);
+    engine.subscribe((output) => {
+      if (output.event.event === 'ticket.created') engine.stop();
+    });
+    engine.start();
+    time.advance(10000);
+
+    expect(getEvents(listener, 'ticket.created')).toHaveLength(1);
+  });
+
+  it('a throwing listener does not stop the generator', () => {
+    const { engine, listener, time } = startAndConnect('s1', [0]);
+    engine.subscribe((output) => {
+      if (
+        output.event.event === 'ticket.created' &&
+        output.event.data.id === 't-1'
+      )
+        throw new Error('Some error');
+    });
+    engine.start();
+
+    expect(() => time.advance(3000)).toThrow();
+
+    time.advance(3000);
+
+    expect(getEvents(listener, 'ticket.created')).toMatchObject([
+      { event: { data: { id: 't-1' } } },
+      { event: { data: { id: 't-2' } } },
+    ]);
+  });
 });

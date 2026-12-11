@@ -286,10 +286,10 @@
 - [x] `start()` после `stop()` запускает генерацию заново:
   - `start()`, `stop()`, ещё раз `start()`;
   - время прокручено на 3 000 мс — ровно один `ticket.created`.
-- [ ] **`stop() from a listener stops the generator`** (после код-ревью)
+- [x] **`stop() from a listener stops the generator`** (после код-ревью)
   - второй слушатель на первом `ticket.created` вызывает `engine.stop()`;
   - `start()`, время прокручено на 10 000 мс — ровно один `ticket.created`.
-- [ ] **`a throwing listener does not stop the generator`** (после код-ревью)
+- [x] **`a throwing listener does not stop the generator`** (после код-ревью)
   - второй слушатель бросает исключение на `ticket.created` с `t-1`;
   - `start()`, прокрутка на 3 000 мс бросает это исключение (обернуть в `expect(() => ...).toThrow()`);
   - время прокручено ещё на 3 000 мс — появляется `ticket.created` с `t-2`.
