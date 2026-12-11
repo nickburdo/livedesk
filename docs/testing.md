@@ -286,6 +286,13 @@
 - [x] `start()` после `stop()` запускает генерацию заново:
   - `start()`, `stop()`, ещё раз `start()`;
   - время прокручено на 3 000 мс — ровно один `ticket.created`.
+- [ ] **`stop() from a listener stops the generator`** (после код-ревью)
+  - второй слушатель на первом `ticket.created` вызывает `engine.stop()`;
+  - `start()`, время прокручено на 10 000 мс — ровно один `ticket.created`.
+- [ ] **`a throwing listener does not stop the generator`** (после код-ревью)
+  - второй слушатель бросает исключение на `ticket.created` с `t-1`;
+  - `start()`, прокрутка на 3 000 мс бросает это исключение (обернуть в `expect(() => ...).toThrow()`);
+  - время прокручено ещё на 3 000 мс — появляется `ticket.created` с `t-2`.
 
 ### Шаг 3.12. Команда `ticket.assign` — `desk-engine.ticket-assign.spec.ts`
 
@@ -496,3 +503,53 @@
   - слушатель очищен;
   - `s2` присылает `operator.set-status` с `online`;
   - события по порядку: `operator.status-changed` (`op-1` в `online`), назначение `t-2` для `op-1`.
+
+### Шаг 3.16. Симуляция виртуальных операторов
+
+#### `simulation/desk-engine.simulation.spec.ts`
+
+**Подготовка** (одинаковая для всех тестов файла, удобно вынести в помощник с параметрами `breakChance` и режимом):
+
+1. Конфиг: два оператора, `op-1` Anna и `op-2` Boris; `breakChance` задаёт тест: `0` — перерыва не бывает, `1` — перерыв всегда.
+2. `FakeRandom` с числом `0`: тикет каждые 3 000 мс, все длительности минимальные — работа над тикетом 15 000 мс, перерыв 20 000 мс.
+3. Сессия `s1` отправляет `session.identify` с ролью `supervisor`. Режим `manual`, если в тесте не сказано `auto`.
+4. Операторских сессий нет, поэтому оба оператора виртуальные.
+5. `start()`, прокрутить 3 000 мс — появляется `t-1`. В режиме `manual` супервайзер назначает `t-1` оператору `op-1`. Очистить слушатель.
+
+Генератор продолжает создавать тикеты, поэтому события проверяются по имени через `getEvents`, а не все подряд.
+
+- [ ] **`a virtual operator closes the ticket after handlingTime`** (`breakChance` 0)
+  - прокрутить 14 999 мс — `ticket.closed` нет;
+  - прокрутить 1 мс — `ticket.closed` с `t-1`, `closedAt` — текущее время;
+  - за ним `operator.status-changed` с `op-1`: `online`, `currentTicketId` — `null`, `idleSince` — текущее время.
+- [ ] **`a virtual operator takes a break after a close`** (`breakChance` 1)
+  - прокрутить 15 000 мс — `ticket.closed` с `t-1`;
+  - для `op-1` ровно одно `operator.status-changed`: `break`, `currentTicketId` и `idleSince` — `null` (через `online` оператор не проходит);
+  - прокрутить 19 999 мс — новых `operator.status-changed` для `op-1` нет;
+  - прокрутить 1 мс — `operator.status-changed` с `op-1`: `online`, `idleSince` — текущее время.
+- [ ] **`after a close in auto mode the operator gets a waiting ticket`** (`breakChance` 0, режим `auto`)
+  - в подготовке шаг 5 без ручного назначения: на 3 000 мс `t-1` автоматически уходит `op-1`, на 6 000 мс `t-2` — `op-2`, дальше тикеты ждут;
+  - прокрутить 15 000 мс от назначения `t-1` — `op-1` закрывает `t-1`;
+  - сразу за этим `ticket.assigned` с `t-3`, назначенным `op-1` (самый старый ждущий тикет).
+- [ ] **`a return from a break in auto mode gets a waiting ticket`** (`breakChance` 1, режим `auto`)
+  - подготовка как в предыдущем тесте;
+  - прокрутить 15 000 мс от назначения `t-1` — `op-1` уходит на перерыв;
+  - прокрутить 20 000 мс — `op-1` возвращается в `online`, сразу за этим `ticket.assigned` с `t-3`, назначенным `op-1`.
+- [ ] **`the simulation does not close the ticket of an operator who became real`** (`breakChance` 0)
+  - сессия `s2` подключается и отправляет `session.identify` с ролью `operator` и `operatorId` `op-1`;
+  - прокрутить 15 000 мс — `ticket.closed` нет;
+  - в снапшоте `t-1` в `in_progress`, `op-1` в `busy`.
+- [ ] **`the break of an operator who became real does not end by timer`** (`breakChance` 1)
+  - прокрутить 15 000 мс — `op-1` на перерыве;
+  - сессия `s2` подключается и отправляет `session.identify` с `operatorId` `op-1`;
+  - прокрутить 20 000 мс — `operator.status-changed` для `op-1` нет; в снапшоте `op-1` в `break`.
+- [ ] **`stop() cancels the work timer and start() sets it again`** (`breakChance` 0)
+  - `stop()`, прокрутить 60 000 мс — `ticket.closed` нет;
+  - `start()`, прокрутить 14 999 мс — `ticket.closed` нет;
+  - прокрутить 1 мс — `ticket.closed` с `t-1`.
+- [ ] **`stop() cancels the return timer and start() sets it again`** (`breakChance` 1)
+  - прокрутить 15 000 мс — `op-1` на перерыве;
+  - `stop()`, прокрутить 60 000 мс — `operator.status-changed` для `op-1` нет;
+  - `start()`, прокрутить 20 000 мс — `operator.status-changed` с `op-1`: `online`.
+
+Возвращение виртуального оператора из `offline` проверяется в шаге 3.17: в `offline` виртуальный оператор попадает только после грейс-периода.

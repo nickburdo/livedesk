@@ -5,7 +5,7 @@ import {
 } from '@livedesk/models';
 import { DeskState } from '../state/desk-state';
 import { SessionTable } from '../sessions/session-table';
-import { EngineEvent, SessionId } from '../events/engine-emitter';
+import { EngineEvent, SessionId } from '../emitter/engine-emitter';
 import { Clock } from '../ports/ports';
 
 export type CommandData<E extends ClientCommandName> = Extract<

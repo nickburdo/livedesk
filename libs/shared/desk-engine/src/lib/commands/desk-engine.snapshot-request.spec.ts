@@ -1,4 +1,4 @@
-import { startAndConnect } from '../testing/engine-test-kit';
+import { startAndConnect } from '../testing-kit/engine-test-kit';
 
 describe('DeskEngine snapshot.request', () => {
   it('a session without role emits snapshot', () => {

@@ -1,5 +1,5 @@
 import { CommandContext } from './command-context';
-import { SessionId } from '../events/engine-emitter';
+import { SessionId } from '../emitter/engine-emitter';
 
 export function snapshotRequest(
   { state, emit }: CommandContext,

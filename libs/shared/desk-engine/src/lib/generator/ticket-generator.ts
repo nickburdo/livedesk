@@ -30,6 +30,8 @@ export class TicketGenerator {
       this.ports.random.next() *
         (this.ticketInterval.maxMs - this.ticketInterval.minMs);
     this.timerId = this.ports.scheduler.schedule(() => {
+      this.timerId = null;
+      this.scheduleNext();
       const newTicket: Ticket = {
         id: `t-${this.nextTicketNumber++}`,
         customerName: this.getRandomElement(this.customerNames),
@@ -47,8 +49,6 @@ export class TicketGenerator {
         event: { event: 'ticket.created', data: newTicket },
       });
       autoAssign(this.context);
-      this.timerId = null;
-      this.scheduleNext();
     }, interval);
   }
 

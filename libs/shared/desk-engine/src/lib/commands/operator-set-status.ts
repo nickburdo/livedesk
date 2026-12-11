@@ -1,5 +1,5 @@
 import { CommandContext, CommandData } from './command-context';
-import { SessionId } from '../events/engine-emitter';
+import { SessionId } from '../emitter/engine-emitter';
 import { autoAssign } from '../assignment/auto-assign';
 
 export function operatorSetStatus(

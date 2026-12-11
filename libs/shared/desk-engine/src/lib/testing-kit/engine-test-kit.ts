@@ -1,6 +1,10 @@
 import { DEFAULT_ENGINE_CONFIG, EngineConfig } from '../engine-config';
 import { DeskEngine } from '../desk-engine';
-import { EngineEvent, EngineListener, SessionId } from '../events/engine-emitter';
+import {
+  EngineEvent,
+  EngineListener,
+  SessionId,
+} from '../emitter/engine-emitter';
 import { FakeTime } from './fake-time';
 import { FakeRandom } from './fake-random';
 import type { Mock } from 'vitest';

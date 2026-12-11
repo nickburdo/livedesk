@@ -1,4 +1,4 @@
-import { CREATED_AT, createEngine } from './testing/engine-test-kit';
+import { CREATED_AT, createEngine } from './testing-kit/engine-test-kit';
 import { DEFAULT_ENGINE_CONFIG } from './engine-config';
 import { Snapshot } from '@livedesk/models';
 

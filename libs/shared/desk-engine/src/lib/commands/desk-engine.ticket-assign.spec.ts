@@ -3,7 +3,7 @@ import {
   getEvents,
   rejectEvent,
   startAndGenerateTicket,
-} from '../testing/engine-test-kit';
+} from '../testing-kit/engine-test-kit';
 import { RejectionReason } from '@livedesk/models';
 
 interface RejectCase {

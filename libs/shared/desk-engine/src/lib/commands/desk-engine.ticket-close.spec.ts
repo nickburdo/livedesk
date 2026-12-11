@@ -6,7 +6,7 @@ import {
   identify,
   setAssignmentMode,
   startAndConnect,
-} from '../testing/engine-test-kit';
+} from '../testing-kit/engine-test-kit';
 import { Operator, Ticket } from '@livedesk/models';
 import { DEFAULT_ENGINE_CONFIG, EngineConfig } from '../engine-config';
 

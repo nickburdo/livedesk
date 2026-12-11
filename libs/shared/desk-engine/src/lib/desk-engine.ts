@@ -11,7 +11,7 @@ import {
   EngineEvent,
   EngineListener,
   SessionId,
-} from './events/engine-emitter';
+} from './emitter/engine-emitter';
 import { assertNever } from './utils/assert-never';
 import { SessionTable } from './sessions/session-table';
 import { commandAccess } from './sessions/command-access';
@@ -20,7 +20,7 @@ import { CommandContext } from './commands/command-context';
 import { sessionIdentify } from './commands/session-identify';
 import { snapshotRequest } from './commands/snapshot-request';
 import { assignmentSetMode } from './commands/assignment-set-mode';
-import { TicketGenerator } from './simulation/ticket-generator';
+import { TicketGenerator } from './generator/ticket-generator';
 import { ticketAssign } from './commands/ticket-assign';
 import { operatorSetStatus } from './commands/operator-set-status';
 import { ticketClose } from './commands/ticket-close';
