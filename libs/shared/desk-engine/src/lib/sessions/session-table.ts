@@ -21,4 +21,10 @@ export class SessionTable {
   public find(sessionId: SessionId): SessionRole | null | undefined {
     return this.sessions.get(sessionId);
   }
+
+  public hasOperator(operatorId: string): boolean {
+    return [...this.sessions.values()].some(
+      (value) => value?.role === 'operator' && value.operatorId === operatorId,
+    );
+  }
 }

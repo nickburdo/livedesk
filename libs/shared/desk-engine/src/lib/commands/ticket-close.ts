@@ -1,14 +1,14 @@
 import { CommandContext, CommandData } from './command-context';
 import { SessionId } from '../emitter/engine-emitter';
-import { Operator, Ticket } from '@livedesk/models';
 import { autoAssign } from '../assignment/auto-assign';
+import { closeAssignedTicket } from './close-assigned-ticket';
 
 export function ticketClose(
   ctx: CommandContext,
   sessionId: SessionId,
   { ticketId }: CommandData<'ticket.close'>,
 ): void {
-  const { state, sessions, clock, emit, reject } = ctx;
+  const { state, sessions, reject } = ctx;
   const session = sessions.find(sessionId);
 
   if (!session || session.role !== 'operator') return;
@@ -33,29 +33,6 @@ export function ticketClose(
     return;
   }
 
-  const updatedTicket: Ticket = {
-    ...ticket,
-    status: 'closed',
-    closedAt: clock.now(),
-  };
-  const updatedOperator: Operator = {
-    ...operator,
-    status: 'online',
-    currentTicketId: null,
-    idleSince: clock.now(),
-  };
-
-  state.setTicket(updatedTicket);
-  state.setOperator(updatedOperator);
-
-  emit({
-    recipient: { kind: 'all' },
-    event: { event: 'ticket.closed', data: updatedTicket },
-  });
-  emit({
-    recipient: { kind: 'all' },
-    event: { event: 'operator.status-changed', data: updatedOperator },
-  });
-
+  closeAssignedTicket(ctx, ticket, operator, 'online');
   autoAssign(ctx);
 }

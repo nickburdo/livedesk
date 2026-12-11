@@ -24,6 +24,7 @@ import { TicketGenerator } from './generator/ticket-generator';
 import { ticketAssign } from './commands/ticket-assign';
 import { operatorSetStatus } from './commands/operator-set-status';
 import { ticketClose } from './commands/ticket-close';
+import { Simulation } from './simulation/simulation';
 
 export class DeskEngine {
   private readonly emitter = new EngineEmitter();
@@ -31,6 +32,7 @@ export class DeskEngine {
   private readonly state: DeskState;
   private readonly commandContext: CommandContext;
   private readonly ticketGenerator: TicketGenerator;
+  private readonly simulation: Simulation;
 
   constructor(
     private readonly ports: EnginePorts,
@@ -56,6 +58,14 @@ export class DeskEngine {
       this.config.ticketInterval,
       this.config.customerNames,
     );
+    this.simulation = new Simulation(
+      this.commandContext,
+      this.ports,
+      this.config.handlingTime,
+      this.config.breakChance,
+      this.config.breakDuration,
+    );
+    this.emitter.subscribe((event) => this.simulation.handleEvent(event));
   }
 
   public subscribe(listener: EngineListener): () => void {
@@ -110,10 +120,12 @@ export class DeskEngine {
 
   public start(): void {
     this.ticketGenerator.start();
+    this.simulation.start();
   }
 
   public stop(): void {
     this.ticketGenerator.stop();
+    this.simulation.stop();
   }
 
   private reject(
