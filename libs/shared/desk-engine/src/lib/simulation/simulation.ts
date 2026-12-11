@@ -1,14 +1,15 @@
 import { CommandContext } from '../commands/command-context';
 import { DurationRange } from '../engine-config';
-import { EnginePorts } from '../ports/ports';
+import { EnginePorts, TimerId } from '../ports/ports';
 import { EngineEvent } from '../emitter/engine-emitter';
 import { Operator, OperatorStatus } from '@livedesk/models';
 import { closeAssignedTicket } from '../commands/close-assigned-ticket';
 import { autoAssign } from '../assignment/auto-assign';
+import { assertNever } from '../utils/assert-never';
 
 export class Simulation {
   private started = false;
-  private readonly timers = new Map<string, number>();
+  private readonly timers = new Map<string, TimerId>();
 
   constructor(
     private readonly ctx: CommandContext,
@@ -74,7 +75,7 @@ export class Simulation {
     if (!ticket) return;
     const newStatus =
       this.ports.random.next() < this.breakChance ? 'break' : 'online';
-    closeAssignedTicket(this.ctx, ticket, operator, newStatus);
+    closeAssignedTicket(this.ctx, { ticket, operator }, newStatus);
     if (newStatus === 'online') autoAssign(this.ctx);
   }
 
@@ -101,17 +102,42 @@ export class Simulation {
   }
 
   private getInterval(status: OperatorStatus): number {
-    const durationRange =
-      status === 'busy' ? this.handlingTime : this.breakDuration;
+    let durationRange: DurationRange;
+    switch (status) {
+      case 'busy':
+        durationRange = this.handlingTime;
+        break;
+      case 'break':
+      case 'offline':
+        durationRange = this.breakDuration;
+        break;
+      case 'online':
+        return 0;
+      default:
+        assertNever(status);
+    }
     const { minMs, maxMs } = durationRange;
     return minMs + this.ports.random.next() * (maxMs - minMs);
   }
 
   private setTimer(operatorId: string, nextStatus: OperatorStatus): void {
+    let callback: () => void;
+    switch (nextStatus) {
+      case 'busy':
+        callback = () => this.workTimerCallback(operatorId);
+        break;
+      case 'break':
+      case 'offline':
+        callback = () => this.returnTimerCallback(operatorId);
+        break;
+      case 'online':
+        return; // no timer
+      default:
+        assertNever(nextStatus);
+    }
+
     const timerId = this.ports.scheduler.schedule(
-      nextStatus === 'busy'
-        ? () => this.workTimerCallback(operatorId)
-        : () => this.returnTimerCallback(operatorId),
+      callback,
       this.getInterval(nextStatus),
     );
     this.timers.set(operatorId, timerId);

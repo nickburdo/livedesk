@@ -33,6 +33,6 @@ export function ticketClose(
     return;
   }
 
-  closeAssignedTicket(ctx, ticket, operator, 'online');
+  closeAssignedTicket(ctx, { ticket, operator }, 'online');
   autoAssign(ctx);
 }

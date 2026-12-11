@@ -3,8 +3,7 @@ import { Operator, Ticket } from '@livedesk/models';
 
 export function closeAssignedTicket(
   ctx: CommandContext,
-  ticket: Ticket,
-  operator: Operator,
+  { ticket, operator }: { ticket: Ticket; operator: Operator },
   nextStatus: 'online' | 'break',
 ): void {
   const { state, clock, emit } = ctx;
