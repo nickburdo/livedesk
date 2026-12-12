@@ -7,6 +7,7 @@ import { DeskState } from '../state/desk-state';
 import { SessionTable } from '../sessions/session-table';
 import { EngineEvent, SessionId } from '../emitter/engine-emitter';
 import { Clock } from '../ports/ports';
+import { GracePeriod } from '../sessions/grace-period';
 
 export type CommandData<E extends ClientCommandName> = Extract<
   ClientCommand,
@@ -23,4 +24,5 @@ export interface CommandContext {
     command: ClientCommandName,
     reason: RejectionReason,
   ) => void;
+  readonly gracePeriod: GracePeriod;
 }

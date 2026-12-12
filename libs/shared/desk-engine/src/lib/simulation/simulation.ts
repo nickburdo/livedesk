@@ -6,6 +6,7 @@ import { Operator, OperatorStatus } from '@livedesk/models';
 import { closeAssignedTicket } from '../commands/close-assigned-ticket';
 import { autoAssign } from '../assignment/auto-assign';
 import { assertNever } from '../utils/assert-never';
+import { isRealOperator } from '../sessions/is-real-operator';
 
 export class Simulation {
   private started = false;
@@ -31,8 +32,7 @@ export class Simulation {
       this.timers.delete(operatorId);
     }
 
-    if (this.ctx.sessions.hasOperator(operatorId) || nextStatus === 'online')
-      return;
+    if (isRealOperator(this.ctx, operatorId) || nextStatus === 'online') return;
 
     this.setTimer(operatorId, nextStatus);
   }
@@ -44,7 +44,7 @@ export class Simulation {
       .getSnapshot()
       .operators.filter(
         (operator) =>
-          !this.ctx.sessions.hasOperator(operator.id) &&
+          !isRealOperator(this.ctx, operator.id) &&
           operator.status !== 'online',
       )
       .forEach((operator) => {
@@ -60,12 +60,25 @@ export class Simulation {
     this.timers.clear();
   }
 
+  public syncOperator(operatorId: string): void {
+    if (
+      !this.started ||
+      this.timers.has(operatorId) ||
+      isRealOperator(this.ctx, operatorId)
+    )
+      return;
+
+    const operator = this.ctx.state.getOperator(operatorId);
+    if (!operator) return;
+    this.setTimer(operator.id, operator.status);
+  }
+
   private workTimerCallback(operatorId: string): void {
     this.timers.delete(operatorId);
     const operator = this.ctx.state.getOperator(operatorId);
     if (
       !operator ||
-      this.ctx.sessions.hasOperator(operatorId) ||
+      isRealOperator(this.ctx, operatorId) ||
       operator.status !== 'busy'
     )
       return;
@@ -84,7 +97,7 @@ export class Simulation {
     const operator = this.ctx.state.getOperator(operatorId);
     if (
       !operator ||
-      this.ctx.sessions.hasOperator(operatorId) ||
+      isRealOperator(this.ctx, operatorId) ||
       (operator.status !== 'break' && operator.status !== 'offline')
     )
       return;

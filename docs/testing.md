@@ -573,3 +573,132 @@
   - Проверить: `operator.status-changed` с `op-1`: `online`.
 
 Возвращение виртуального оператора из `offline` проверяется в шаге 3.17: в `offline` виртуальный оператор попадает только после грейс-периода.
+
+### Шаг 3.17. Грейс-период
+
+**Как читать пункты:** строка «Сделать» — действие, `expect` для неё не пишется. Строка «Проверить» — это `expect`. Текст в скобках только поясняет, что происходит, проверять его не нужно.
+
+#### `sessions/grace-period.spec.ts` — класс `GracePeriod`
+
+**Подготовка** (одинаковая для всех тестов файла):
+
+- `FakeTime`; колбэк `onExpire` — `vi.fn()`.
+- `new GracePeriod(time, 30000, onExpire)`.
+- `start()`, если в тесте не сказано иначе.
+
+- [x] **`calls onExpire after disconnectGraceMs`**
+  - Сделать: `begin('op-1')`, прокрутить 29 999 мс.
+  - Проверить: `onExpire` не вызван.
+  - Сделать: прокрутить 1 мс.
+  - Проверить: `onExpire` вызван один раз, с `'op-1'`.
+- [x] **`isRunning is true only while the grace period runs`**
+  - Проверить: `isRunning('op-1')` — `false`.
+  - Сделать: `begin('op-1')`.
+  - Проверить: `isRunning('op-1')` — `true`.
+  - Сделать: прокрутить 30 000 мс.
+  - Проверить: `isRunning('op-1')` — `false`.
+- [x] **`cancel stops the grace period`**
+  - Сделать: `begin('op-1')`, `cancel('op-1')`, прокрутить 60 000 мс.
+  - Проверить: `onExpire` не вызван.
+  - Проверить: `isRunning('op-1')` — `false`.
+- [x] **`a second begin does not restart the timer`**
+  - Сделать: `begin('op-1')`, прокрутить 10 000 мс, снова `begin('op-1')`, прокрутить 20 000 мс.
+  - Проверить: `onExpire` вызван один раз (через 30 000 мс от первого `begin`).
+- [x] **`begin before start does nothing`** (без `start()` в подготовке)
+  - Сделать: `begin('op-1')`, прокрутить 60 000 мс.
+  - Проверить: `onExpire` не вызван.
+  - Проверить: `isRunning('op-1')` — `false`.
+- [x] **`stop cancels all grace periods`**
+  - Сделать: `begin('op-1')`, `begin('op-2')`, `stop()`, прокрутить 60 000 мс.
+  - Проверить: `onExpire` не вызван.
+  - Проверить: `isRunning('op-1')` и `isRunning('op-2')` — `false`.
+
+#### `sessions/desk-engine.grace-period.spec.ts` — грейс-период в движке
+
+**Подготовка** (удобно вынести в помощник с параметрами: режим, назначать ли `t-1`, `disconnectGraceMs`):
+
+1. Конфиг: два оператора, `op-1` Anna и `op-2` Boris; `breakChance` 0; интервал тикетов от 4 000 мс; `disconnectGraceMs` — 30 000 мс, если в тесте не сказано иначе.
+2. `FakeRandom` с числом `0`: тикет каждые 4 000 мс, работа над тикетом 15 000 мс, перерыв 20 000 мс.
+3. Сессия `s1` отправляет `session.identify` с ролью `supervisor`. Режим `manual`, если в тесте не сказано `auto`.
+4. Сессия `s2` подключается и отправляет `session.identify` с ролью `operator` и `operatorId` `op-1`: `op-1` реальный, `op-2` виртуальный.
+5. `start()`, прокрутить 4 000 мс — появляется `t-1`.
+   (Время в комментариях тестов считается от создания движка; часы `FakeTime` при этом показывают на 5 000 больше, см. `CREATED_AT` в `testing-kit/engine-test-kit.ts`.)
+6. Если в тесте сказано «с назначением»: супервайзер назначает `t-1` оператору `op-1`.
+7. Очистить слушатель.
+
+Генератор продолжает создавать тикеты, поэтому события проверяются по имени через `getEvents`.
+
+- [x] **`after the grace period the ticket returns to the queue and the operator goes offline`** (`manual`, с назначением)
+  - Сделать: `disconnect('s2')`, прокрутить 29 999 мс.
+  - Проверить: `ticket.requeued` нет.
+  - Проверить: `operator.status-changed` нет.
+  - Сделать: прокрутить 1 мс.
+  - Проверить: `ticket.requeued` с `t-1`: `waiting`, `assignedOperatorId` — `null`, `assignedAt` — `null`, `createdAt` — `CREATED_AT + 4000` (9 000: часы `FakeTime` начинают с `CREATED_AT` = 5 000).
+  - Проверить: `operator.status-changed` с `op-1`: `offline`, `currentTicketId` — `null`, `idleSince` — `null`.
+- [x] **`an operator who returns within the grace period keeps the ticket`** (`manual`, с назначением)
+  - Сделать: `disconnect('s2')`, прокрутить 29 999 мс.
+  - Сделать: сессия `s3` подключается и отправляет `session.identify` с ролью `operator` и `operatorId` `op-1`.
+  - Сделать: прокрутить 60 000 мс.
+  - Проверить: `ticket.requeued` нет.
+  - Проверить: `operator.status-changed` нет.
+  - Проверить: в снапшоте `t-1` в `in_progress`, `op-1` в `busy`.
+- [x] **`a second session keeps the operator real`** (`manual`, с назначением)
+  - Сделать: сессия `s3` подключается и отправляет `session.identify` с ролью `operator` и `operatorId` `op-1`.
+  - Сделать: `disconnect('s2')`, прокрутить 60 000 мс.
+  - Проверить: `ticket.requeued` нет.
+  - Проверить: в снапшоте `op-1` в `busy`.
+- [x] **`a return within the grace period cancels it`** (`manual`, с назначением)
+  - Сделать: `disconnect('s2')`, прокрутить 20 000 мс.
+  - Сделать: сессия `s3` подключается и отправляет `session.identify` с ролью `operator` и `operatorId` `op-1`, затем `disconnect('s3')` (начинается новый грейс-период, на 30 000 мс).
+  - Сделать: прокрутить 29 999 мс.
+  - Проверить: `ticket.requeued` нет (если старый грейс-период не отменён, он истечёт через 10 000 мс).
+  - Сделать: прокрутить 1 мс.
+  - Проверить: `ticket.requeued` с `t-1`.
+- [x] **`the grace period starts when the last session closes`** (`manual`, с назначением)
+  - Сделать: сессия `s3` подключается и отправляет `session.identify` с ролью `operator` и `operatorId` `op-1`.
+  - Сделать: `disconnect('s2')`, прокрутить 20 000 мс.
+  - Сделать: `disconnect('s3')`, прокрутить 29 999 мс.
+  - Проверить: `ticket.requeued` нет (если грейс-период начался уже при закрытии `s2`, он истечёт через 10 000 мс).
+  - Сделать: прокрутить 1 мс.
+  - Проверить: `ticket.requeued` с `t-1`.
+- [x] **`re-identifying as a supervisor starts the grace period`** (`manual`, с назначением)
+  - Сделать: `s2` отправляет `session.identify` с ролью `supervisor`, прокрутить 30 000 мс.
+  - Проверить: `ticket.requeued` с `t-1`.
+  - Проверить: `operator.status-changed` с `op-1`: `offline`.
+- [x] **`re-identifying as another operator starts the grace period`** (`manual`, с назначением)
+  - Сделать: `s2` отправляет `session.identify` с ролью `operator` и `operatorId` `op-2`, прокрутить 30 000 мс.
+  - Проверить: `ticket.requeued` с `t-1`.
+  - Проверить: `operator.status-changed` с `op-1`: `offline`.
+- [x] **`a supervisor disconnect starts no grace period`** (`manual`, с назначением)
+  - Сделать: `disconnect('s1')`, прокрутить 60 000 мс.
+  - Проверить: `ticket.requeued` нет.
+  - Проверить: в снапшоте `op-1` в `busy`.
+- [x] **`an online operator goes offline after the grace period and the simulation returns them`** (`manual`, без назначения)
+  - Сделать: `disconnect('s2')`, прокрутить 30 000 мс.
+  - Проверить: `ticket.requeued` нет.
+  - Проверить: `operator.status-changed` с `op-1`: `offline`.
+  - Сделать: очистить слушатель, прокрутить 19 999 мс.
+  - Проверить: `operator.status-changed` нет.
+  - Сделать: прокрутить 1 мс.
+  - Проверить: `operator.status-changed` с `op-1`: `online`.
+- [x] **`an operator who was already offline sends no event and the simulation returns them`** (`manual`, без назначения)
+  - Сделать: `s2` отправляет `operator.set-status` со статусом `offline`.
+  - Сделать: очистить слушатель, `disconnect('s2')`, прокрутить 30 000 мс.
+  - Проверить: `operator.status-changed` нет (оператор уже был `offline`).
+  - Сделать: прокрутить 20 000 мс.
+  - Проверить: `operator.status-changed` с `op-1`: `online` (таймер поставил `syncOperator`).
+- [x] **`the requeued ticket is auto-assigned`** (`auto`, `disconnectGraceMs` 2 000)
+  - (После подготовки `t-1` уже у `op-1`: в режиме `auto` подготовка его не назначает, его назначило автоназначение.)
+  - Сделать: `disconnect('s2')`, прокрутить 2 000 мс.
+  - Проверить: `ticket.assigned` с `t-1`, `assignedOperatorId` — `op-2`.
+- [x] **`the simulation does not touch an operator during the grace period`** (`manual`, без назначения)
+  - Сделать: супервайзер назначает `t-1` оператору `op-2` (`op-2` виртуальный, симуляция ставит таймер работы на 19 000).
+  - Сделать: сессия `s3` подключается и отправляет `session.identify` с ролью `operator` и `operatorId` `op-2`, затем `disconnect('s3')` (грейс-период до 34 000).
+  - Сделать: прокрутить 15 000 мс (время 19 000).
+  - Проверить: `ticket.closed` нет.
+  - Сделать: прокрутить 15 000 мс (время 34 000).
+  - Проверить: `ticket.requeued` с `t-1`.
+- [x] **`stop() cancels the grace period`** (`manual`, с назначением)
+  - Сделать: `disconnect('s2')`, `stop()`, прокрутить 60 000 мс.
+  - Проверить: `ticket.requeued` нет.
+  - Проверить: `operator.status-changed` нет.

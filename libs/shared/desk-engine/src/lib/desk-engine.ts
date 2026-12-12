@@ -25,6 +25,7 @@ import { ticketAssign } from './commands/ticket-assign';
 import { operatorSetStatus } from './commands/operator-set-status';
 import { ticketClose } from './commands/ticket-close';
 import { Simulation } from './simulation/simulation';
+import { GracePeriod, releaseOperator } from './sessions/grace-period';
 
 export class DeskEngine {
   private readonly emitter = new EngineEmitter();
@@ -33,6 +34,7 @@ export class DeskEngine {
   private readonly commandContext: CommandContext;
   private readonly ticketGenerator: TicketGenerator;
   private readonly simulation: Simulation;
+  private readonly gracePeriod: GracePeriod;
 
   constructor(
     private readonly ports: EnginePorts,
@@ -44,10 +46,16 @@ export class DeskEngine {
       now,
       config.closedTicketsLimit,
     );
+    this.gracePeriod = new GracePeriod(
+      this.ports.scheduler,
+      this.config.disconnectGraceMs,
+      (operatorId) => this.onGraceExpired(operatorId),
+    );
     this.commandContext = {
       state: this.state,
       sessions: this.sessions,
       clock: ports.clock,
+      gracePeriod: this.gracePeriod,
       emit: (event: EngineEvent) => this.emitter.emit(event),
       reject: (sessionId, command, reason) =>
         this.reject(sessionId, command, reason),
@@ -77,7 +85,16 @@ export class DeskEngine {
   }
 
   public disconnect(sessionId: SessionId): void {
+    const lastSession = this.sessions.find(sessionId);
     this.sessions.close(sessionId);
+
+    if (
+      lastSession?.role !== 'operator' ||
+      this.sessions.hasOperator(lastSession.operatorId)
+    )
+      return;
+
+    this.gracePeriod.begin(lastSession.operatorId);
   }
 
   public getSnapshot(): Snapshot {
@@ -121,11 +138,13 @@ export class DeskEngine {
   public start(): void {
     this.ticketGenerator.start();
     this.simulation.start();
+    this.gracePeriod.start();
   }
 
   public stop(): void {
     this.ticketGenerator.stop();
     this.simulation.stop();
+    this.gracePeriod.stop();
   }
 
   private reject(
@@ -137,5 +156,10 @@ export class DeskEngine {
       recipient: { kind: 'session', sessionId },
       event: { event: 'command.rejected', data: { command, reason } },
     });
+  }
+
+  private onGraceExpired(operatorId: string): void {
+    releaseOperator(this.commandContext, operatorId);
+    this.simulation.syncOperator(operatorId);
   }
 }
