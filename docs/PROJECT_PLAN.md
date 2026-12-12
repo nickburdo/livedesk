@@ -102,7 +102,7 @@ livedesk/
 
 ## План работы
 
-Детальные планы версий лежат в `docs/plans/` (v1 — `docs/plans/v1-plan.md`), решения — в `docs/decisions.md`, устройство системы — в `docs/how-it-works.md`, сообщения между клиентом и сервером — в `docs/messages.md`, чеклисты тестов — в `docs/testing.md`, консольные команды — в `docs/console-commands.md`. Ниже — общий обзор; при расхождении действует план версии.
+Детальные планы версий лежат в `docs/plans/` (v1 — `docs/plans/v1-plan.md`, этап 3 — `docs/plans/v1-stage-3.md`), решения — в `docs/decisions.md`, устройство системы — в `docs/how-it-works.md`, сообщения между клиентом и сервером — в `docs/messages.md`, чеклисты тестов — в `docs/testing.md` (этап 3 — `docs/testing-stage-3.md`), консольные команды — в `docs/console-commands.md`. Ниже — общий обзор; при расхождении действует план версии.
 
 ### Выходные 1 — фундамент и очередь
 - [ ] Создать Nx-воркспейс, приложения `web`, `server`, библиотеки `shared`.
