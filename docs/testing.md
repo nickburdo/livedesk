@@ -702,3 +702,21 @@
   - Сделать: `disconnect('s2')`, `stop()`, прокрутить 60 000 мс.
   - Проверить: `ticket.requeued` нет.
   - Проверить: `operator.status-changed` нет.
+
+#### Доработка после код-ревью
+
+Файл `sessions/desk-engine.grace-period.spec.ts`, та же подготовка.
+
+- [x] **`an operator in the grace period gets no ticket from auto-assign`** (`manual`, без назначения)
+  - Сделать: `disconnect('s2')`.
+  - Сделать: супервайзер переключает режим в `auto`.
+  - Проверить: `ticket.assigned` с `t-1`, `assignedOperatorId` — `op-2` (без доработки получил бы `op-1`: `idleSince` у обоих равны, `op-1` первый в списке).
+- [x] **`an operator who returns within the grace period gets a waiting ticket`** (`manual`, без назначения)
+  - Сделать: `disconnect('s2')` (грейс-период `op-1` до 34 000).
+  - Сделать: супервайзер назначает `t-1` оператору `op-2`.
+  - Сделать: супервайзер переключает режим в `auto`.
+  - Сделать: очистить слушатель (иначе в нём останется `ticket.assigned` от ручного назначения `t-1`).
+  - Сделать: прокрутить 4 000 мс (время 8 000; появляется `t-2` и остаётся в очереди: `op-2` занят, `op-1` в грейс-периоде).
+  - Проверить: `ticket.assigned` нет.
+  - Сделать: сессия `s3` подключается и отправляет `session.identify` с ролью `operator` и `operatorId` `op-1`.
+  - Проверить: `ticket.assigned` с `t-2`, `assignedOperatorId` — `op-1`.

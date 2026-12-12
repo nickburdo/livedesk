@@ -261,4 +261,34 @@ describe('DeskEngine GracePeriod', () => {
     expect(getEvents(listener, 'ticket.requeued')).toHaveLength(0);
     expect(getEvents(listener, 'operator.status-changed')).toHaveLength(0);
   });
+
+  it('an operator in the grace period gets no ticket from auto-assign', () => {
+    const { engine, listener } = prepare('manual', false);
+    engine.disconnect('s2');
+    setAssignmentMode(engine, 's1', 'auto');
+
+    expect(getEvents(listener, 'ticket.assigned')[0].event.data).toMatchObject({
+      id: 't-1',
+      assignedOperatorId: 'op-2',
+    });
+  });
+
+  it('an operator who returns within the grace period gets a waiting ticket', () => {
+    const { engine, time, listener } = prepare('manual', false);
+    engine.disconnect('s2');
+    assignTicket(engine, 's1', 't-1', 'op-2');
+    setAssignmentMode(engine, 's1', 'auto');
+    listener.mockClear();
+    time.advance(4000);
+
+    expect(getEvents(listener, 'ticket.assigned')).toHaveLength(0);
+
+    engine.connect('s3');
+    identify(engine, 's3', { role: 'operator', operatorId: 'op-1' });
+
+    expect(getEvents(listener, 'ticket.assigned')[0].event.data).toMatchObject({
+      id: 't-2',
+      assignedOperatorId: 'op-1',
+    });
+  });
 });

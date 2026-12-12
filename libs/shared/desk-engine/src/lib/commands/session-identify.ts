@@ -1,11 +1,13 @@
 import { CommandContext, CommandData } from './command-context';
 import { SessionId } from '../emitter/engine-emitter';
+import { autoAssign } from '../assignment/auto-assign';
 
 export function sessionIdentify(
-  { state, sessions, reject, gracePeriod }: CommandContext,
+  ctx: CommandContext,
   sessionId: SessionId,
   data: CommandData<'session.identify'>,
 ): void {
+  const { state, sessions, reject, gracePeriod } = ctx;
   if (data.role === 'operator' && !state.hasOperator(data.operatorId)) {
     reject(sessionId, 'session.identify', 'operator-not-found');
     return;
@@ -14,16 +16,18 @@ export function sessionIdentify(
   const lastSession = sessions.find(sessionId);
   sessions.setRole(sessionId, data);
 
-  if (data.role === 'operator') gracePeriod.cancel(data.operatorId);
+  let graceCancelled = false;
 
-  if (lastSession?.role === 'operator') {
-    if (
-      (data.role === 'operator' &&
-        data.operatorId === lastSession.operatorId) ||
-      sessions.hasOperator(lastSession.operatorId)
-    )
-      return;
-
-    gracePeriod.begin(lastSession.operatorId);
+  if (data.role === 'operator' && gracePeriod.isRunning(data.operatorId)) {
+    gracePeriod.cancel(data.operatorId);
+    graceCancelled = true;
   }
+
+  if (
+    lastSession?.role === 'operator' &&
+    !sessions.hasOperator(lastSession.operatorId)
+  )
+    gracePeriod.begin(lastSession.operatorId);
+
+  if (graceCancelled) autoAssign(ctx);
 }

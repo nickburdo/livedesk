@@ -44,7 +44,10 @@ export function autoAssign(ctx: CommandContext) {
 
   while (true) {
     const { tickets, operators } = ctx.state.getSnapshot();
-    const result = findTicketAndOperator(tickets, operators);
+    const filteredOperators = operators.filter(
+      (o) => !ctx.gracePeriod.isRunning(o.id),
+    );
+    const result = findTicketAndOperator(tickets, filteredOperators);
     if (result === null) break;
     assignTicketToOperator(ctx, result);
   }
