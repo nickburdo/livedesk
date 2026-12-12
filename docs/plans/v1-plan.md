@@ -255,8 +255,9 @@
 
   **Константа `deskEngineProvider`** — провайдер NestJS (`Provider`):
   - `provide: DeskEngine` (класс из `@livedesk/desk-engine` служит токеном, поэтому gateway получает движок просто через конструктор)
-  - `useFactory`: возвращает `new DeskEngine(ports, DEFAULT_ENGINE_CONFIG)`
-  - `ports` — настоящие порты из движка (шаг 3.1, `ports/system-ports.ts`): `clock: systemClock`, `random: systemRandom`, `scheduler: new SystemScheduler()`
+  - `useFactory` — функция без аргументов (`inject` не нужен: движок ни от каких провайдеров NestJS не зависит):
+    - собирает порты прямо в вызове — настоящие порты из движка (шаг 3.1, `ports/system-ports.ts`): `{ clock: systemClock, random: systemRandom, scheduler: new SystemScheduler() }`
+    - возвращает `new DeskEngine(<порты>, DEFAULT_ENGINE_CONFIG)`
 
   Движок не запускается здесь: его запускает gateway, после того как подписался на события (см. ниже «4.6»).
 
@@ -264,6 +265,8 @@
   - `AppModule`: `providers: [deskEngineProvider]`
 
   **Тесты:** нет (фабрика без логики).
+
+  **Выполнено 2026-12-13.**
 
 - **4.4** Gateway: сессии. Файл — `app/desk.gateway.ts`.
 
