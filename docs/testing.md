@@ -85,7 +85,7 @@
 
 **Подготовка:** шпион на предупреждения лога: `vi.spyOn(Logger.prototype, 'warn')` (`Logger` из `@nestjs/common`); после каждого теста шпион снимается (`vi.restoreAllMocks()`).
 
-- [ ] **`wraps any JSON frame as client.message`** (таблица)
+- [x] **`wraps any JSON frame as client.message`** (таблица)
   - Строки таблицы — кадр-строка и что должно оказаться в `data`:
     - команда: `'{"event":"snapshot.request","data":null}'` — `{ event: 'snapshot.request', data: null }`;
     - неизвестный `event`: `'{"event":"foo","data":1}'` — `{ event: 'foo', data: 1 }` (проверка формы — не здесь, а в gateway);
@@ -93,7 +93,7 @@
   - Сделать: вызвать `parseWsFrame(кадр)`.
   - Проверить: результат — `{ event: 'client.message', data: <ожидаемое> }`.
   - Проверить: предупреждений в логе нет.
-- [ ] **`drops an invalid JSON frame and logs a warning`**
+- [x] **`drops an invalid JSON frame and logs a warning`**
   - Сделать: вызвать `parseWsFrame('not json')`.
   - Проверить: результат — `undefined` (вызов не бросил исключение).
   - Проверить: предупреждение в логе одно.
