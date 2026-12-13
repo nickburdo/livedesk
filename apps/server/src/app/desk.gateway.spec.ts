@@ -1,8 +1,12 @@
 import { DeskEngine, EngineListener } from '@livedesk/desk-engine';
 import { DeskGateway } from './desk.gateway';
 import { Logger } from '@nestjs/common';
+import { MockInstance } from 'vitest';
 
 describe('DeskGateway', () => {
+  let warn: MockInstance;
+  let error: MockInstance;
+
   function prepare() {
     let listener: EngineListener;
     const unsubscribe = vi.fn();
@@ -42,8 +46,12 @@ describe('DeskGateway', () => {
   }
 
   beforeEach(() => {
-    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    error = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -82,6 +90,51 @@ describe('DeskGateway', () => {
       gateway.handleDisconnect(createSocket());
 
       expect(engine.disconnect).not.toHaveBeenCalled();
+    });
+  });
+
+  suite('Commands', () => {
+    it('a valid command goes to the engine with the session of its socket', () => {
+      const { connectSocket, gateway, engine } = prepare();
+      connectSocket();
+      const b = connectSocket();
+      const command = { event: 'snapshot.request', data: null };
+      gateway.handleMessage(b.socket, command);
+
+      expect(engine.handleCommand).toHaveBeenCalledExactlyOnceWith(
+        b.sessionId,
+        command,
+      );
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    const INVALID_COMMANDS = [
+      { name: 'with an unknown event', command: { event: 'foo', data: null } },
+      {
+        name: 'with invalid data',
+        command: { event: 'ticket.close', data: {} },
+      },
+      { name: 'is not an object', command: 42 },
+    ];
+    it.each(INVALID_COMMANDS)(
+      `an invalid command $name is logged and not passed to the engine`,
+      ({ command }) => {
+        const { connectSocket, gateway, engine } = prepare();
+        const a = connectSocket();
+        gateway.handleMessage(a.socket, command);
+
+        expect(engine.handleCommand).not.toHaveBeenCalled();
+        expect(warn).toHaveBeenCalledOnce();
+      },
+    );
+
+    it('a message from an unknown socket is ignored', () => {
+      const { createSocket, gateway, engine } = prepare();
+      const socket = createSocket();
+      const command = { event: 'snapshot.request', data: null };
+      gateway.handleMessage(socket, command);
+
+      expect(engine.handleCommand).not.toHaveBeenCalled();
     });
   });
 });

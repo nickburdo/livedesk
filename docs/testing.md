@@ -125,12 +125,12 @@
 
 #### Шаг 4.5. Команды
 
-- [ ] **`a valid command goes to the engine with the session of its socket`**
+- [x] **`a valid command goes to the engine with the session of its socket`**
   - Сделать: `connectSocket()` два раза (A и B).
   - Сделать: `gateway.handleMessage(B.socket, { event: 'snapshot.request', data: null })`.
   - Проверить: `engine.handleCommand` вызван один раз, с `sessionId` подключения B и этой командой.
   - Проверить: предупреждений в логе нет.
-- [ ] **`an invalid command is logged and not passed to the engine`** (таблица)
+- [x] **`an invalid command is logged and not passed to the engine`** (таблица)
   - Строки таблицы — что пришло в `data`:
     - неизвестный `event`: `{ event: 'foo', data: null }`;
     - `data` неверной формы: `{ event: 'ticket.close', data: {} }`;
@@ -138,7 +138,7 @@
   - Сделать: `connectSocket()`, `gateway.handleMessage(socket, <data>)`.
   - Проверить: `engine.handleCommand` не вызван.
   - Проверить: предупреждение в логе одно.
-- [ ] **`a message from an unknown socket is ignored`**
+- [x] **`a message from an unknown socket is ignored`**
   - Сделать: `gateway.handleMessage` с подключением, для которого не было `handleConnection`, и корректной командой `snapshot.request`.
   - Проверить: `engine.handleCommand` не вызван.
 
