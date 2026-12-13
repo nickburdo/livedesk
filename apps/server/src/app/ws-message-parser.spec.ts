@@ -45,4 +45,13 @@ describe('WsMessageParser', () => {
     expect(parseWsFrame('not json')).toBeUndefined();
     expect(warn).toHaveBeenCalledOnce();
   });
+
+  it('logs an invalid frame on one line', () => {
+    parseWsFrame('x\nfake entry');
+
+    expect(warn).toHaveBeenCalledOnce();
+    const [message] = warn.mock.calls[0];
+    expect(message).not.toContain('\n');
+    expect(message).toContain('\\n');
+  });
 });

@@ -14,6 +14,6 @@ export function parseWsFrame(frame: WsFrame): ParsedFrame {
       data: frameJson,
     };
   } catch {
-    logger.warn(`invalid JSON: ${frameString.slice(0, 200)}`);
+    logger.warn(`invalid JSON: ${JSON.stringify(frameString.slice(0, 200))}`);
   }
 }
