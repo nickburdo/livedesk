@@ -1,9 +1,15 @@
-import { DeskEngine, EngineListener } from '@livedesk/desk-engine';
+import { DeskEngine, EngineEvent, EngineListener } from '@livedesk/desk-engine';
 import { DeskGateway } from './desk.gateway';
 import { Logger } from '@nestjs/common';
 import { MockInstance } from 'vitest';
+import { ServerEvent } from '@livedesk/models';
 
 describe('DeskGateway', () => {
+  const MODE_CHANGED: ServerEvent = {
+    event: 'assignment.mode-changed',
+    data: { mode: 'manual' },
+  };
+
   let warn: MockInstance;
   let error: MockInstance;
 
@@ -21,6 +27,11 @@ describe('DeskGateway', () => {
         return unsubscribe;
       }),
     };
+
+    function engineEmits(event: EngineEvent) {
+      listener(event);
+    }
+
     const gateway = new DeskGateway(engine as unknown as DeskEngine);
 
     function createSocket() {
@@ -41,7 +52,7 @@ describe('DeskGateway', () => {
       unsubscribe,
       createSocket,
       connectSocket,
-      getListener: () => listener,
+      engineEmits,
     };
   }
 
@@ -135,6 +146,100 @@ describe('DeskGateway', () => {
       gateway.handleMessage(socket, command);
 
       expect(engine.handleCommand).not.toHaveBeenCalled();
+    });
+  });
+
+  suite('Event delivery, starting and stopping', () => {
+    it('onModuleInit subscribes before it starts the engine', () => {
+      const { gateway, engine } = prepare();
+      gateway.onModuleInit();
+
+      expect(engine.subscribe).toHaveBeenCalledOnce();
+      expect(engine.start).toHaveBeenCalledOnce();
+      expect(engine.subscribe).toHaveBeenCalledBefore(engine.start);
+    });
+
+    it('onApplicationShutdown stops the engine and unsubscribes', () => {
+      const { gateway, engine, unsubscribe } = prepare();
+      gateway.onModuleInit();
+      gateway.onApplicationShutdown();
+
+      expect(engine.stop).toHaveBeenCalledOnce();
+      expect(unsubscribe).toHaveBeenCalledOnce();
+    });
+
+    it('an event for all goes to every open socket', () => {
+      const { connectSocket, gateway, engineEmits } = prepare();
+      const a = connectSocket();
+      const b = connectSocket();
+      gateway.onModuleInit();
+      engineEmits({ recipient: { kind: 'all' }, event: MODE_CHANGED });
+
+      expect(a.socket.send).toHaveBeenCalledExactlyOnceWith(
+        JSON.stringify(MODE_CHANGED),
+      );
+      expect(b.socket.send).toHaveBeenCalledExactlyOnceWith(
+        JSON.stringify(MODE_CHANGED),
+      );
+    });
+
+    it('an event for a session goes only to its socket', () => {
+      const { connectSocket, gateway, engineEmits } = prepare();
+      const a = connectSocket();
+      const b = connectSocket();
+      gateway.onModuleInit();
+      engineEmits({
+        recipient: { kind: 'session', sessionId: a.sessionId },
+        event: MODE_CHANGED,
+      });
+
+      expect(a.socket.send).toHaveBeenCalledExactlyOnceWith(
+        JSON.stringify(MODE_CHANGED),
+      );
+      expect(b.socket.send).not.toHaveBeenCalled();
+    });
+
+    it('an event for a closed session goes nowhere', () => {
+      const { connectSocket, gateway, engineEmits } = prepare();
+      const a = connectSocket();
+      gateway.handleDisconnect(a.socket);
+      gateway.onModuleInit();
+
+      expect(() =>
+        engineEmits({
+          recipient: { kind: 'session', sessionId: a.sessionId },
+          event: MODE_CHANGED,
+        }),
+      ).not.toThrow();
+      expect(a.socket.send).not.toHaveBeenCalled();
+    });
+
+    it('a socket that is not open gets no event', () => {
+      const { connectSocket, gateway, engineEmits } = prepare();
+      const a = connectSocket();
+      const b = connectSocket();
+      a.socket.readyState = 2;
+      gateway.onModuleInit();
+      engineEmits({ recipient: { kind: 'all' }, event: MODE_CHANGED });
+
+      expect(a.socket.send).not.toHaveBeenCalled();
+      expect(b.socket.send).toHaveBeenCalledOnce();
+    });
+
+    it('a send error is logged and the other sockets still get the event', () => {
+      const { connectSocket, gateway, engineEmits } = prepare();
+      const a = connectSocket();
+      const b = connectSocket();
+      a.socket.send.mockImplementation(() => {
+        throw new Error('send failed');
+      });
+      gateway.onModuleInit();
+
+      expect(() =>
+        engineEmits({ recipient: { kind: 'all' }, event: MODE_CHANGED }),
+      ).not.toThrow();
+      expect(b.socket.send).toHaveBeenCalledOnce();
+      expect(error).toHaveBeenCalledOnce();
     });
   });
 });

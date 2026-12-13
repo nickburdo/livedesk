@@ -83,99 +83,112 @@
 
 ### Шаг 4.1. Разбор кадра — `app/ws-message-parser.spec.ts`
 
-**Подготовка:** шпион на предупреждения лога: `vi.spyOn(Logger.prototype, 'warn')` (`Logger` из `@nestjs/common`); после каждого теста шпион снимается (`vi.restoreAllMocks()`).
+**Подготовка:** шпион на предупреждения лога (`warn = vi.spyOn(Logger.prototype, 'warn')`, `Logger` из `@nestjs/common`); после каждого теста шпион снимается (`vi.restoreAllMocks()`).
 
 - [x] **`wraps any JSON frame as client.message`** (таблица)
   - Строки таблицы — кадр-строка и что должно оказаться в `data`:
     - команда: `'{"event":"snapshot.request","data":null}'` — `{ event: 'snapshot.request', data: null }`;
     - неизвестный `event`: `'{"event":"foo","data":1}'` — `{ event: 'foo', data: 1 }` (проверка формы — не здесь, а в gateway);
     - не объект: `'42'` — `42`.
-  - Сделать: вызвать `parseWsFrame(кадр)`.
-  - Проверить: результат — `{ event: 'client.message', data: <ожидаемое> }`.
-  - Проверить: предупреждений в логе нет.
+  - Кадр разбирается (`parseWsFrame(frame)`).
+  - Проверить: кадр обёрнут в `client.message` (результат — `{ event: 'client.message', data: <ожидаемое> }`).
+  - Проверить: предупреждений нет (`warn` не вызван).
 - [x] **`drops an invalid JSON frame and logs a warning`**
-  - Сделать: вызвать `parseWsFrame('not json')`.
-  - Проверить: результат — `undefined` (вызов не бросил исключение).
-  - Проверить: предупреждение в логе одно.
+  - Разбирается невалидный кадр (`parseWsFrame('not json')`).
+  - Проверить: кадр выброшен без исключения (результат — `undefined`).
+  - Проверить: в логе одно предупреждение (`warn` вызван один раз).
 
 ### Шаги 4.4–4.6. Gateway — `app/desk.gateway.spec.ts`
 
-**Подготовка** (в начале каждого теста):
-- Поддельный движок — объект с методами-моками `vi.fn()`: `connect`, `disconnect`, `handleCommand`, `start`, `stop`, `subscribe`. Мок `subscribe` запоминает переданного подписчика и возвращает мок-функцию отписки.
-- Gateway создаётся напрямую: `new DeskGateway(engine as unknown as DeskEngine)`, без тестового модуля NestJS.
-- Поддельное подключение — `{ readyState: 1, send: vi.fn() }` (1 — открыто).
-- Помощник `connectSocket()`: создаёт поддельное подключение, вызывает `gateway.handleConnection(socket)` и возвращает `{ socket, sessionId }`; `sessionId` берётся из последнего вызова `engine.connect`.
-- Событие для доставки — `{ event: 'assignment.mode-changed', data: { mode: 'manual' } }`.
-- Шпионы на `Logger.prototype.warn` и `Logger.prototype.error`; после каждого теста снимаются.
+**Подготовка** — функция `prepare()`, вызывается в начале каждого теста. Возвращает `{ engine, gateway, unsubscribe, createSocket, connectSocket, engineEmits }`:
+- `engine` — поддельный движок: объект с методами-моками `vi.fn()` `connect`, `disconnect`, `handleCommand`, `start`, `stop`, `subscribe`.
+- Мок `subscribe` запоминает переданного подписчика в переменную `listener` и возвращает `unsubscribe` (мок-функция отписки).
+- `gateway` — `new DeskGateway(engine as unknown as DeskEngine)`, без тестового модуля NestJS.
+- `createSocket()` — возвращает поддельное подключение `{ readyState: 1, send: vi.fn() }` (1 — открыто). Для «неизвестного подключения»: `handleConnection` для него не вызывается.
+- `connectSocket()` — вызывает `createSocket()`, затем `gateway.handleConnection(socket)`; возвращает `{ socket, sessionId }` (`sessionId` — из `engine.connect.mock.lastCall`).
+- `engineEmits(event: EngineEvent)` — вызывает запомненного подписчика с `event`: так тест изображает «движок выпустил событие».
+
+Вне `prepare()`:
+- Константа события для доставки: `const MODE_CHANGED: ServerEvent = { event: 'assignment.mode-changed', data: { mode: 'manual' } }`.
+- Переменные-шпионы `warn` и `error` (`MockInstance`): в `beforeEach` — `vi.spyOn(Logger.prototype, 'warn' / 'error').mockImplementation(() => undefined)`; в `afterEach` — `vi.restoreAllMocks()`.
 
 #### Шаг 4.4. Сессии
 
 - [x] **`a connection opens a session in the engine`**
-  - Сделать: `connectSocket()`.
-  - Проверить: `engine.connect` вызван один раз, со строкой.
+  - Подключается браузер (`connectSocket()`).
+  - Проверить: в движке открыта сессия (`engine.connect` вызван один раз, с `expect.any(String)`).
 - [x] **`each connection gets its own session id`**
-  - Сделать: `connectSocket()` два раза.
-  - Проверить: два `sessionId` разные.
+  - Подключаются два браузера, A и B (`const a = connectSocket()`, `const b = connectSocket()`).
+  - Проверить: у них разные сессии (`a.sessionId` не равен `b.sessionId`).
 - [x] **`a disconnect closes the session of that socket`**
-  - Сделать: `connectSocket()` два раза (A и B), `gateway.handleDisconnect(B.socket)` (закрывается второе: код, который ошибочно берёт первую сессию из таблицы, на A случайно попал бы в правильную).
-  - Проверить: `engine.disconnect` вызван один раз, с `sessionId` подключения B.
+  - Подключаются два браузера, A и B (`connectSocket()`, `const b = connectSocket()`).
+  - Браузер B отключается (`gateway.handleDisconnect(b.socket)`; закрывается второе подключение: код, который ошибочно берёт первую сессию из таблицы, на A случайно попал бы в правильную).
+  - Проверить: в движке закрыта сессия B (`engine.disconnect` вызван один раз, с `b.sessionId`).
 - [x] **`a disconnect of an unknown socket does nothing`**
-  - Сделать: `gateway.handleDisconnect` с подключением, для которого не было `handleConnection`.
-  - Проверить: `engine.disconnect` не вызван.
+  - Отключается подключение, которое gateway не знает (`gateway.handleDisconnect(createSocket())`).
+  - Проверить: в движке ничего не закрыто (`engine.disconnect` не вызван).
 
 #### Шаг 4.5. Команды
 
 - [x] **`a valid command goes to the engine with the session of its socket`**
-  - Сделать: `connectSocket()` два раза (A и B).
-  - Сделать: `gateway.handleMessage(B.socket, { event: 'snapshot.request', data: null })`.
-  - Проверить: `engine.handleCommand` вызван один раз, с `sessionId` подключения B и этой командой.
-  - Проверить: предупреждений в логе нет.
+  - Подключаются два браузера, A и B (`connectSocket()`, `const b = connectSocket()`).
+  - Браузер B присылает корректную команду (`gateway.handleMessage(b.socket, { event: 'snapshot.request', data: null })`).
+  - Проверить: команда ушла в движок с сессией B (`engine.handleCommand` вызван один раз, с `b.sessionId` и этой командой).
+  - Проверить: предупреждений нет (`warn` не вызван).
 - [x] **`an invalid command is logged and not passed to the engine`** (таблица)
   - Строки таблицы — что пришло в `data`:
     - неизвестный `event`: `{ event: 'foo', data: null }`;
     - `data` неверной формы: `{ event: 'ticket.close', data: {} }`;
     - не объект: `42`.
-  - Сделать: `connectSocket()`, `gateway.handleMessage(socket, <data>)`.
-  - Проверить: `engine.handleCommand` не вызван.
-  - Проверить: предупреждение в логе одно.
+  - Подключается браузер (`const a = connectSocket()`).
+  - Браузер присылает некорректную команду (`gateway.handleMessage(a.socket, <data>)`).
+  - Проверить: в движок ничего не ушло (`engine.handleCommand` не вызван).
+  - Проверить: в логе одно предупреждение (`warn` вызван один раз).
 - [x] **`a message from an unknown socket is ignored`**
-  - Сделать: `gateway.handleMessage` с подключением, для которого не было `handleConnection`, и корректной командой `snapshot.request`.
-  - Проверить: `engine.handleCommand` не вызван.
+  - Корректную команду присылает подключение, которое gateway не знает (`gateway.handleMessage(createSocket(), { event: 'snapshot.request', data: null })`).
+  - Проверить: в движок ничего не ушло (`engine.handleCommand` не вызван).
 
 #### Шаг 4.6. Доставка событий, запуск и остановка
 
-В тестах доставки сначала вызывается `gateway.onModuleInit()`, потом событие передаётся запомненному подписчику.
-
-- [ ] **`onModuleInit subscribes before it starts the engine`**
-  - Сделать: `gateway.onModuleInit()`.
-  - Проверить: `engine.subscribe` и `engine.start` вызваны по одному разу.
-  - Проверить: `subscribe` вызван раньше `start` (`mock.invocationCallOrder`).
-- [ ] **`onApplicationShutdown stops the engine and unsubscribes`**
-  - Сделать: `gateway.onModuleInit()`, `gateway.onApplicationShutdown()`.
-  - Проверить: `engine.stop` вызван один раз.
-  - Проверить: функция отписки вызвана один раз.
-- [ ] **`an event for all goes to every open socket`**
-  - Сделать: `connectSocket()` два раза (A и B).
-  - Сделать: подписчик получает событие с адресатом `{ kind: 'all' }`.
-  - Проверить: `send` у A и у B вызван один раз, с `JSON.stringify(событие)`.
-- [ ] **`an event for a session goes only to its socket`**
-  - Сделать: `connectSocket()` два раза (A и B).
-  - Сделать: подписчик получает событие с адресатом `{ kind: 'session', sessionId: <sessionId A> }`.
-  - Проверить: `send` у A вызван один раз, с `JSON.stringify(событие)`.
-  - Проверить: `send` у B не вызван.
-- [ ] **`an event for a closed session goes nowhere`**
-  - Сделать: `connectSocket()` (A), `gateway.handleDisconnect(A.socket)`.
-  - Сделать: подписчик получает событие с адресатом `{ kind: 'session', sessionId: <sessionId A> }`.
-  - Проверить: вызов не бросил исключение.
-  - Проверить: `send` у A не вызван.
-- [ ] **`a socket that is not open gets no event`**
-  - Сделать: `connectSocket()` два раза (A и B); у A `readyState` — 2 (закрывается).
-  - Сделать: подписчик получает событие с адресатом `{ kind: 'all' }`.
-  - Проверить: `send` у A не вызван.
-  - Проверить: `send` у B вызван один раз.
-- [ ] **`a send error is logged and the other sockets still get the event`**
-  - Сделать: `connectSocket()` два раза (A и B); `send` у A бросает исключение.
-  - Сделать: подписчик получает событие с адресатом `{ kind: 'all' }`.
-  - Проверить: вызов подписчика не бросил исключение.
-  - Проверить: `send` у B вызван один раз.
-  - Проверить: ошибка в логе одна.
+- [x] **`onModuleInit subscribes before it starts the engine`**
+  - Gateway запускается (`gateway.onModuleInit()`).
+  - Проверить: gateway подписался на движок (`engine.subscribe` вызван один раз).
+  - Проверить: движок запущен (`engine.start` вызван один раз).
+  - Проверить: подписка была раньше запуска (`expect(engine.subscribe).toHaveBeenCalledBefore(engine.start)`).
+- [x] **`onApplicationShutdown stops the engine and unsubscribes`**
+  - Gateway запускается (`gateway.onModuleInit()`).
+  - Приложение останавливается (`gateway.onApplicationShutdown()`).
+  - Проверить: движок остановлен (`engine.stop` вызван один раз).
+  - Проверить: gateway отписался от движка (`unsubscribe` вызван один раз).
+- [x] **`an event for all goes to every open socket`**
+  - Подключаются два браузера, A и B (`const a = connectSocket()`, `const b = connectSocket()`).
+  - Gateway запускается и подписывается на движок (`gateway.onModuleInit()`).
+  - Движок выпускает событие для всех (`engineEmits({ recipient: { kind: 'all' }, event: MODE_CHANGED })`).
+  - Проверить: A получил событие (`a.socket.send` вызван один раз, с `JSON.stringify(MODE_CHANGED)`).
+  - Проверить: B получил событие (`b.socket.send` вызван один раз, с `JSON.stringify(MODE_CHANGED)`).
+- [x] **`an event for a session goes only to its socket`**
+  - Подключаются два браузера, A и B (`const a = connectSocket()`, `const b = connectSocket()`).
+  - Gateway запускается и подписывается на движок (`gateway.onModuleInit()`).
+  - Движок выпускает событие для сессии A (`engineEmits({ recipient: { kind: 'session', sessionId: a.sessionId }, event: MODE_CHANGED })`).
+  - Проверить: A получил событие (`a.socket.send` вызван один раз, с `JSON.stringify(MODE_CHANGED)`).
+  - Проверить: B ничего не получил (`b.socket.send` не вызван).
+- [x] **`an event for a closed session goes nowhere`**
+  - Подключается браузер A (`const a = connectSocket()`).
+  - Браузер A отключается (`gateway.handleDisconnect(a.socket)`).
+  - Gateway запускается и подписывается на движок (`gateway.onModuleInit()`).
+  - Проверить: событие для закрытой сессии A не роняет gateway (`expect(() => engineEmits({ recipient: { kind: 'session', sessionId: a.sessionId }, event: MODE_CHANGED })).not.toThrow()`).
+  - Проверить: A ничего не получил (`a.socket.send` не вызван).
+- [x] **`a socket that is not open gets no event`**
+  - Подключаются два браузера, A и B (`const a = connectSocket()`, `const b = connectSocket()`).
+  - Подключение A начинает закрываться (`a.socket.readyState = 2`).
+  - Gateway запускается и подписывается на движок (`gateway.onModuleInit()`).
+  - Движок выпускает событие для всех (`engineEmits({ recipient: { kind: 'all' }, event: MODE_CHANGED })`).
+  - Проверить: A ничего не получил (`a.socket.send` не вызван).
+  - Проверить: B получил событие (`b.socket.send` вызван один раз).
+- [x] **`a send error is logged and the other sockets still get the event`**
+  - Подключаются два браузера, A и B (`const a = connectSocket()`, `const b = connectSocket()`).
+  - Отправка в A падает с ошибкой (`a.socket.send.mockImplementation(() => { throw new Error('send failed'); })`).
+  - Gateway запускается и подписывается на движок (`gateway.onModuleInit()`).
+  - Проверить: событие для всех не роняет gateway (`expect(() => engineEmits({ recipient: { kind: 'all' }, event: MODE_CHANGED })).not.toThrow()`).
+  - Проверить: B всё равно получил событие (`b.socket.send` вызван один раз).
+  - Проверить: в логе одна ошибка (`error` вызван один раз).

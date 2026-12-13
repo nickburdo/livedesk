@@ -199,191 +199,301 @@
 
 **Ссылки.** Если часть упоминается раньше, чем описана, рядом стоит «см. ниже «раздел»». Код прошлых этапов указан номером шага и файлом.
 
-- **4.1** Разбор входящего кадра. Файл — `app/ws-message-parser.ts`.
+---
 
-  **Описание:** `docs/how-it-works.md`, раздел 4 «Сервер», «Как приходит сообщение»; `docs/messages.md`, раздел 1, «Некорректное сообщение».
+#### 4.1. Разбор входящего кадра.
 
-  **Функция `parseWsFrame(frame)`** — `messageParser` для `WsAdapter` (`@nestjs/platform-ws`). Адаптер вызывает её на каждый кадр, который пришёл по WebSocket (подключается в 4.2, см. ниже «4.2»). Своя функция нужна потому, что адаптер по умолчанию молча выбрасывает невалидный JSON и сообщения с неизвестным `event`, а по `messages.md` некорректное сообщение пишется в лог.
+Файл — `app/ws-message-parser.ts`.
 
-  **Логгер модуля** — константа `logger = new Logger('WsMessageParser')` (`Logger` из `@nestjs/common`) в том же файле, вне функции. Нужен экземпляр, а не статический `Logger.warn`: статический вызов не проходит через `Logger.prototype.warn`, и шпион в тестах его не увидит.
+**Описание:** `docs/how-it-works.md`, раздел 4 «Сервер», «Как приходит сообщение»; `docs/messages.md`, раздел 1, «Некорректное сообщение».
 
-  Принимает:
-  - `frame` — кадр от клиента: `string | Buffer | ArrayBuffer | Buffer[]` (тип из `WsAdapterOptions`)
+**Константа `logger`** — вне функции (`Logger` из `@nestjs/common`). Берем экземпляр класса, потому что вызов статического метода `Logger.warn` не виден шпиону на `Logger.prototype.warn` в тестах.
 
-  Выполняет:
-  - превращает кадр в строку: `frame.toString()` (так же делает парсер адаптера по умолчанию)
-  - разбирает строку `JSON.parse` внутри `try`
-  - если `JSON.parse` бросил исключение:
-    - пишет в лог предупреждение `logger.warn` (см. выше «Логгер модуля»): текст `invalid JSON: ` и первые 200 символов кадра
-    - возвращает `undefined` (адаптер выбросит кадр; исключение наружу не бросается: адаптер считает его ошибкой приложения)
-  - иначе возвращает `{ event: 'client.message', data: <разобранное значение> }`
+```ts
+const logger = new Logger('WsMessageParser');
+```
 
-  Возвращает: `{ event: 'client.message'; data: unknown } | undefined`.
+**Функция `parseWsFrame`** это `messageParser` для `WsAdapter` (`@nestjs/platform-ws`, подключается в 4.2). Своя функция нужна потому, что адаптер по умолчанию молча выбрасывает невалидный JSON и неизвестные `event`, а по `messages.md` некорректное сообщение пишется в лог.
 
-  Имя `client.message` — внутреннее, клиент его не видит. Все кадры приходят в один обработчик gateway под этим именем (см. ниже «4.5»), и там их проверяет парсер команд. Так все проверки входящих сообщений стоят в одном месте.
+```ts
+export function parseWsFrame(
+  frame: string | Buffer | ArrayBuffer | Buffer[],
+): { event: 'client.message'; data: unknown } | undefined
+```
 
-  **Тесты:** по чеклисту `docs/testing.md`, шаг 4.1, файл `app/ws-message-parser.spec.ts`.
+- превращает кадр в строку: `frame.toString()`
+- внутри `try`: `JSON.parse(<строка>)`
+- в `catch`:
+  - пишет в лог `logger.warn`: `invalid JSON: ` и первые 200 символов кадра
+  - возвращает `undefined` (адаптер выбросит кадр)
+- возвращает `{ event: 'client.message', data: <разобранное значение> }`
 
-  **Выполнено 2026-12-12.** Тесты: 2 (таблица из 3 кадров и невалидный JSON).
+`client.message` это внутреннее имя события, клиент его не видит. Все кадры приходят под этим именем в один обработчик gateway (см. ниже «4.5»), там их проверяет парсер команд.
 
-- **4.2** Запуск сервера. Файлы — `main.ts`, `app/app.module.ts`.
+**Тесты:** по чеклисту `docs/testing.md`, шаг 4.1, файл `app/ws-message-parser.spec.ts`.
 
-  **Описание:** `docs/how-it-works.md`, раздел 4 «Сервер», «Запуск и остановка»; D1.
+**Выполнено 2026-12-12.** Тесты: 2 (таблица из 3 кадров и невалидный JSON).
 
-  **Удалить заготовку Nx:**
-  - `app/app.controller.ts`, `app/app.controller.spec.ts`
-  - `app/app.service.ts`, `app/app.service.spec.ts`
-  - в `AppModule` убрать их из `controllers` и `providers`
+---
 
-  **Функция `bootstrap()`** — `main.ts`, переписывается:
-  - создаёт приложение: `NestFactory.create(AppModule)` (как сейчас)
-  - глобальный префикс `api` убирается: HTTP-эндпоинтов нет
-  - подключает адаптер: `app.useWebSocketAdapter(new WsAdapter(app, { messageParser: parseWsFrame }))` (`parseWsFrame` — см. выше «4.1»)
-  - включает хуки остановки: `app.enableShutdownHooks()` (без этого NestJS не вызовет `onApplicationShutdown` при `SIGTERM`/`SIGINT`, см. ниже «4.6»)
-  - порт — `process.env.PORT`, по умолчанию 3000 (как сейчас)
-  - `app.listen(port)`
-  - блок с `NX_READY_SIGNAL_SOCKET` остаётся (нужен `nx serve`)
-  - пишет в лог адрес: `ws://localhost:<port>/ws`
+#### 4.2. Запуск сервера.
 
-  **Тесты:** нет (проверка — 4.7).
+Файлы — `main.ts`, `app/app.module.ts`.
 
-  **Выполнено 2026-12-12.**
+**Описание:** `docs/how-it-works.md`, раздел 4 «Сервер», «Запуск и остановка»; D1.
 
-- **4.3** Движок как провайдер NestJS. Файл — `app/desk-engine.provider.ts`.
+**Удалить заготовку Nx:**
+- `app/app.controller.ts`, `app/app.controller.spec.ts`
+- `app/app.service.ts`, `app/app.service.spec.ts`
+- в `AppModule` убрать их из `controllers` и `providers`
 
-  **Описание:** `docs/how-it-works.md`, раздел 4 «Сервер», «Запуск и остановка»; раздел 3, «Создание».
+**Функция `bootstrap`** в файле `main.ts`, переписывается:
 
-  **Константа `deskEngineProvider`** — провайдер NestJS (`Provider`):
-  - `provide: DeskEngine` (класс из `@livedesk/desk-engine` служит токеном, поэтому gateway получает движок просто через конструктор)
-  - `useFactory` — функция без аргументов (`inject` не нужен: движок ни от каких провайдеров NestJS не зависит):
-    - собирает порты прямо в вызове — настоящие порты из движка (шаг 3.1, `ports/system-ports.ts`): `{ clock: systemClock, random: systemRandom, scheduler: new SystemScheduler() }`
-    - возвращает `new DeskEngine(<порты>, DEFAULT_ENGINE_CONFIG)`
+```ts
+async function bootstrap(): Promise<void>
+```
 
-  Движок не запускается здесь: его запускает gateway, после того как подписался на события (см. ниже «4.6»).
+- `const app = await NestFactory.create(AppModule)` (как сейчас)
+- глобальный префикс `api` убрать: HTTP-эндпоинтов нет
+- `app.useWebSocketAdapter(new WsAdapter(app, { messageParser: parseWsFrame }))` (`parseWsFrame` — см. выше «4.1»)
+- `app.enableShutdownHooks()` (без этого NestJS не вызовет `onApplicationShutdown`, см. ниже «4.6»)
+- `const port = process.env.PORT || 3000`
+- `await app.listen(port)`
+- блок с `NX_READY_SIGNAL_SOCKET` оставить (нужен `nx serve`)
+- `Logger.log`: адрес `ws://localhost:<port>/ws`
 
-  **Дополнительно:**
-  - `AppModule`: `providers: [deskEngineProvider]`
+**Тесты:** нет (проверка — 4.7).
 
-  **Тесты:** нет (фабрика без логики).
+**Выполнено 2026-12-12.**
 
-  **Выполнено 2026-12-13.**
+---
 
-- **4.4** Gateway: сессии. Файл — `app/desk.gateway.ts`.
+#### 4.3. Движок как провайдер NestJS.
 
-  **Описание:** `docs/how-it-works.md`, раздел 4 «Сервер», «Подключения и сессии»; раздел 3, «Сессии».
+Файлы — `app/desk-engine.provider.ts`, `app/app.module.ts`.
 
-  **Интерфейс `ClientSocket`** — тот же файл. Что gateway нужно от подключения:
-  - `readonly readyState: number`
-  - `send(data: string): void`
+**Описание:** `docs/how-it-works.md`, раздел 4 «Сервер», «Запуск и остановка»; раздел 3, «Создание».
 
-  Свой интерфейс вместо типа из пакета `ws`: у `ws` в проекте нет типов (`@types/ws`), а тестам так проще подставить поддельное подключение. Константа `OPEN = 1` — значение `readyState` открытого подключения (WebSocket API).
+**Константа `deskEngineProvider`** — провайдер NestJS (`Provider` из `@nestjs/common`).
 
-  **Класс `DeskGateway`** — WebSocket-gateway NestJS:
-  - декоратор `@WebSocketGateway({ path: '/ws' })`: тот же HTTP-сервер и порт, путь `/ws`
-  - реализует `OnGatewayConnection`, `OnGatewayDisconnect`
-  - конструктор: `private readonly engine: DeskEngine` (из `deskEngineProvider`, см. выше «4.3»)
-  - поля:
-    - `sockets: Map<SessionId, ClientSocket>` — подключение каждой сессии (нужно для отправки событий, см. ниже «4.6»)
-    - `sessionIds: Map<ClientSocket, SessionId>` — сессия каждого подключения (нужно, когда приходит сообщение или подключение закрылось)
-    - `logger = new Logger(DeskGateway.name)`
+```ts
+export const deskEngineProvider: Provider = {
+  provide: DeskEngine,
+  useFactory: () =>
+    new DeskEngine(
+      { clock: systemClock, random: systemRandom, scheduler: new SystemScheduler() },
+      DEFAULT_ENGINE_CONFIG,
+    ),
+};
+```
 
-  **`DeskGateway.handleConnection(socket)`** — NestJS вызывает, когда открылось подключение.
-  - создаёт id сессии: `randomUUID()` из `node:crypto`
-  - записывает пару в `sockets` и `sessionIds`
-  - вызывает `engine.connect(sessionId)` (шаг 3.5)
+- `provide: DeskEngine` — класс из `@livedesk/desk-engine` служит токеном, поэтому gateway получает движок через конструктор
+- `useFactory` — без аргументов (`inject` не нужен: движок не зависит от провайдеров NestJS); порты — настоящие, из шага 3.1 (`ports/system-ports.ts`)
 
-  **`DeskGateway.handleDisconnect(socket)`** — NestJS вызывает, когда подключение закрылось.
-  - берёт id сессии из `sessionIds`; если его нет, **заканчивает работу**
-  - удаляет пару из `sockets` и `sessionIds`
-  - вызывает `engine.disconnect(sessionId)` (шаг 3.5; грейс-период — забота движка, шаг 3.17)
+Движок здесь не запускается: его запускает gateway после подписки на события (см. ниже «4.6»).
 
-  **Дополнительно:**
-  - `AppModule`: `providers: [deskEngineProvider, DeskGateway]`
+**Обновление `AppModule`:**
+```
+providers: [deskEngineProvider]
+```
 
-  **Тесты:** по чеклисту `docs/testing.md`, шаг 4.4, файл `app/desk.gateway.spec.ts` (подготовка — «Шаги 4.4–4.6. Gateway»).
+**Тесты:** нет (фабрика без логики).
 
-  **Выполнено 2026-12-13.** Тесты: 4.
+**Выполнено 2026-12-13.**
 
-- **4.5** Gateway: команды. Файл — `app/desk.gateway.ts`.
+---
 
-  **Описание:** `docs/how-it-works.md`, раздел 4 «Сервер», «Как приходит сообщение»; раздел 3, «Как движок принимает и выполняет команду»; `docs/messages.md`, раздел 1.
+#### 4.4. Gateway: сессии.
 
-  **`DeskGateway.handleMessage(socket, data)`** — новый метод класса `DeskGateway` (см. выше «4.4»). Адаптер вызывает его на каждый кадр, который `parseWsFrame` превратил в `client.message` (см. выше «4.1»).
-  - декораторы: `@SubscribeMessage('client.message')` на методе; `@ConnectedSocket()` на `socket`, `@MessageBody()` на `data`
+Файлы — `app/desk.gateway.ts`, `app/app.module.ts`.
 
-  Принимает:
-  - `socket: ClientSocket` — подключение, приславшее кадр
-  - `data: unknown` — разобранный JSON кадра
+**Описание:** `docs/how-it-works.md`, раздел 4 «Сервер», «Подключения и сессии»; раздел 3, «Сессии».
 
-  Выполняет:
-  - берёт id сессии из `sessionIds`; если его нет, **заканчивает работу**
-  - проверяет `data` парсером команд: `parseClientCommand(data)` (шаг 2.10, `@livedesk/models`)
-  - если проверка не прошла:
-    - пишет в лог предупреждение `logger.warn`: id сессии и текст ошибки zod
-    - **заканчивает работу** (клиенту ничего не отвечает: `messages.md`, раздел 1)
-  - вызывает `engine.handleCommand(sessionId, result.data)` (шаг 3.6)
+**Интерфейс `ClientSocket`** — вне класса.   
+Определяет что gateway нужно от подключения.   
+Используется вместо типа из `ws`, потому что у `ws` в проекте нет типов, а тестам так проще подставить поддельное подключение.
 
-  Возвращает: void (адаптер ничего не отправляет в ответ; ответы — события движка, см. ниже «4.6»).
+```ts
+interface ClientSocket {
+  readonly readyState: number;
+  send(data: string): void;
+}
+```
 
-  **Тесты:** по чеклисту `docs/testing.md`, шаг 4.5, тот же файл.
+**Класс `DeskGateway`:**
+- декоратор `@WebSocketGateway({ path: '/ws' })` — тот же HTTP-сервер и порт, путь `/ws`
+- `implements OnGatewayConnection, OnGatewayDisconnect` (оба из `@nestjs/websockets`)
+- `constructor(private readonly engine: DeskEngine)` — движок из `deskEngineProvider` (см. выше «4.3»)
+- поля:
+  - `private readonly sockets = new Map<SessionId, ClientSocket>()` — подключение каждой сессии (для отправки событий, см. ниже «4.6»)
+  - `private readonly sessionIds = new Map<ClientSocket, SessionId>()` — сессия каждого подключения (для входящих сообщений и закрытия)
+  - `private readonly logger = new Logger(DeskGateway.name)`
+- методы:
 
-  **Выполнено 2026-12-13.** Тесты: 3 (некорректные команды — таблица из 3 случаев).
+**Метод `handleConnection`** — метод интерфейса `OnGatewayConnection`: открылось подключение.
 
-- **4.6** Gateway: доставка событий, запуск и остановка движка. Файл — `app/desk.gateway.ts`.
+```ts
+handleConnection(socket: ClientSocket): void
+```
 
-  **Описание:** `docs/how-it-works.md`, раздел 4 «Сервер», «Доставка событий» и «Запуск и остановка»; раздел 3, «Что генерирует» (адресат; подписчик не бросает исключений).
+- `const sessionId = randomUUID()` (`node:crypto`)
+- записывает пару в `sockets` и `sessionIds`
+- `this.engine.connect(sessionId)` (шаг 3.5)
 
-  Класс `DeskGateway` (см. выше «4.4») дополнительно реализует `OnModuleInit`, `OnApplicationShutdown`. Новое поле `unsubscribe: (() => void) | null = null`.
+**Метод `handleDisconnect`** — метод интерфейса `OnGatewayDisconnect`: подключение закрылось.
 
-  **`DeskGateway.onModuleInit()`** — NestJS вызывает при запуске приложения.
-  - подписывается на события: `this.unsubscribe = engine.subscribe((event) => this.deliver(event))` (шаг 3.4; стрелка — чтобы не потерять `this`)
-  - запускает движок: `engine.start()` (шаг 3.11). Подписка идёт первой, чтобы ни одно событие не прошло мимо.
+```ts
+handleDisconnect(socket: ClientSocket): void
+```
 
-  **`DeskGateway.onApplicationShutdown()`** — NestJS вызывает при остановке (хуки включены в 4.2, см. выше «4.2»).
-  - останавливает движок: `engine.stop()`
-  - отписывается: `this.unsubscribe?.()`, затем `this.unsubscribe = null`
+- берёт id сессии из `sessionIds`
+- если его нет, **заканчивает работу**
+- удаляет пару из `sockets` и `sessionIds`
+- `this.engine.disconnect(sessionId)` (шаг 3.5; грейс-период — забота движка, шаг 3.17)
 
-  **`DeskGateway.deliver(event)`** — приватный метод, подписчик движка.
+**Обновление `AppModule`:**
+```
+providers: [deskEngineProvider, DeskGateway]
+```
 
-  Принимает: `event: EngineEvent` — адресат и событие (шаг 3.4, `emitter/engine-emitter.ts`).
+**Тесты:** по чеклисту `docs/testing.md`, шаг 4.4, файл `app/desk.gateway.spec.ts` (подготовка — «Шаги 4.4–4.6. Gateway»).
 
-  Выполняет — `switch` по `event.recipient.kind`:
+**Выполнено 2026-12-13.** Тесты: 4.
+
+---
+
+#### 4.5. Gateway: команды.
+
+Файл — `app/desk.gateway.ts`.
+
+**Описание:** `docs/how-it-works.md`, раздел 4 «Сервер», «Как приходит сообщение»; раздел 3, «Как движок принимает и выполняет команду»; `docs/messages.md`, раздел 1.
+
+**Обновление класса `DeskGateway`** (см. выше «4.4»):
+- новый метод:
+
+**Метод `handleMessage`**
+
+```ts
+@SubscribeMessage('client.message')
+handleMessage(
+  @ConnectedSocket() socket: ClientSocket,
+  @MessageBody() data: unknown,
+): void
+```
+
+Благодаря декораторам адаптер вызывает этот метод на каждый кадр, который `parseWsFrame` превратил в `client.message` (см. выше «4.1»), и передаёт в него подключение и разобранный JSON. Декораторы — из `@nestjs/websockets`.
+
+- берёт id сессии из `sessionIds`
+- если его нет, **заканчивает работу**
+- `const result = parseClientCommand(data)` (шаг 2.10, `@livedesk/models`)
+- если `!result.success`:
+  - пишет в лог `logger.warn`: id сессии и `result.error`
+  - **заканчивает работу** (клиенту ничего не отвечает: `messages.md`, раздел 1)
+- `this.engine.handleCommand(sessionId, result.data)` (шаг 3.6)
+
+**Тесты:** по чеклисту `docs/testing.md`, шаг 4.5, тот же файл.
+
+**Выполнено 2026-12-13.** Тесты: 3 (некорректные команды — таблица из 3 случаев).
+
+---
+
+#### 4.6. Gateway: доставка событий, запуск и остановка движка.
+
+Файл — `app/desk.gateway.ts`.
+
+**Описание:** `docs/how-it-works.md`, раздел 4 «Сервер», «Доставка событий» и «Запуск и остановка»; раздел 3, «Что генерирует» (адресат; подписчик не бросает исключений).
+
+**Константа `OPEN`** — вне класса: значение `readyState` открытого подключения (WebSocket API).
+
+```ts
+const OPEN = 1;
+```
+
+**Обновление класса `DeskGateway`** (см. выше «4.4»):
+- `implements`: добавить `OnModuleInit`, `OnApplicationShutdown` (оба из `@nestjs/common`)
+- новое поле: `private unsubscribe: (() => void) | null = null` — функция отписки от событий движка
+- новые методы:
+
+**Метод `send`** (`ServerEvent` из `@livedesk/models`)
+
+```ts
+private send(socket: ClientSocket, message: ServerEvent): void
+```
+
+- если `socket.readyState !== OPEN`, **заканчивает работу** (подключение закрывается, событие ему не нужно)
+- внутри `try`: `socket.send(JSON.stringify(message))`
+- в `catch`:
+  - пишет в лог `logger.error`: `Failed to send ` с именем события (`message.event`) и ошибку из `catch`
+  - исключение не пробрасывает (подписчик движка не бросает исключений, иначе событие не дойдёт до остальных)
+
+**Метод `deliver`** — подписчик движка (`EngineEvent` — шаг 3.4, `emitter/engine-emitter.ts`).
+
+```ts
+private deliver(event: EngineEvent): void
+```
+
+- `switch` по `event.recipient.kind`:
   - `all` — вызывает `send(socket, event.event)` для каждого подключения из `sockets`
-  - `session` — берёт подключение из `sockets` по `event.recipient.sessionId`; если оно есть, вызывает `send(socket, event.event)`; если нет (сессия уже закрылась), ничего не делает
+  - `session`:
+    - берёт подключение из `sockets` по `event.recipient.sessionId`
+    - если его нет (сессия уже закрылась), **заканчивает работу**
+    - вызывает `send(socket, event.event)`
   - `default` — проверка `never` (исчерпывающий `switch`, CLAUDE.md)
 
-  **`DeskGateway.send(socket, message)`** — приватный метод.
+**Метод `onModuleInit`** — метод интерфейса `OnModuleInit`.
 
-  Принимает: `socket: ClientSocket`; `message: ServerEvent` (`@livedesk/models`).
+```ts
+onModuleInit(): void
+```
 
-  Выполняет:
-  - если `socket.readyState !== OPEN`, **заканчивает работу** (подключение закрывается: событие ему уже не нужно)
-  - внутри `try`: `socket.send(JSON.stringify(message))`
-  - если бросилось исключение: пишет в лог ошибку `logger.error` и не пробрасывает её (подписчик движка не бросает исключений: иначе остальные события не уйдут)
+- подписывает `deliver` и запоминает отписку: `this.unsubscribe = this.engine.subscribe((event) => this.deliver(event))` (стрелка сохраняет `this`)
+- запускает движок: `this.engine.start()` (шаг 3.11) — после подписки, чтобы ни одно событие не прошло мимо
 
-  **Тесты:** по чеклисту `docs/testing.md`, шаг 4.6, тот же файл.
+**Метод `onApplicationShutdown`** — метод интерфейса `OnApplicationShutdown` (хуки включены в 4.2).
 
-- **4.7** Ручная проверка в консоли браузера.
+```ts
+onApplicationShutdown(): void
+```
 
-  **Описание:** `docs/messages.md`, разделы 4, 5, 8.
+- останавливает движок: `this.engine.stop()`
+- отписывается: `this.unsubscribe?.()`
+- очищает поле: `this.unsubscribe = null`
 
-  - Сделать: запустить сервер: `npx nx serve server`.
-  - Проверить: в логе адрес `ws://localhost:3000/ws`.
-  - Сделать: открыть любую страницу в браузере, DevTools, вкладка Console.
-  - Сделать: `const ws = new WebSocket('ws://localhost:3000/ws'); ws.onmessage = (m) => console.log(JSON.parse(m.data));`
-  - Сделать: `ws.send(JSON.stringify({ event: 'snapshot.request', data: null }))`.
-  - Проверить: пришло событие `snapshot` с операторами и тикетами.
-  - Проверить: каждые 3–8 секунд приходит `ticket.created`, следом `ticket.assigned` (режим `auto`).
-  - Сделать: `ws.send(JSON.stringify({ event: 'session.identify', data: { role: 'supervisor' } }))`, затем `ws.send(JSON.stringify({ event: 'assignment.set-mode', data: { mode: 'manual' } }))`.
-  - Проверить: пришло `assignment.mode-changed` с режимом `manual`; новые тикеты больше не назначаются.
-  - Сделать: `ws.send('not json')`.
-  - Проверить: в логе сервера предупреждение «invalid JSON»; соединение живо, события продолжают приходить.
-  - Сделать: `ws.send(JSON.stringify({ event: 'ticket.close', data: {} }))`.
-  - Проверить: в логе сервера предупреждение с ошибкой проверки; клиенту ничего не пришло.
-  - Сделать: остановить сервер (Ctrl+C).
-  - Проверить: процесс завершился сразу (таймеры движка сняты).
+**Тесты:** по чеклисту `docs/testing.md`, шаг 4.6, тот же файл.
+
+**Выполнено 2026-12-13.** Тесты: 7.
+
+---
+
+#### 4.7. Ручная проверка в консоли браузера.
+
+**Описание:** `docs/messages.md`, разделы 4, 5, 8.
+
+- Сделать: запустить сервер: `npx nx serve server`.
+- Проверить: в логе адрес `ws://localhost:3000/ws`.
+- Сделать: открыть любую страницу в браузере.
+- Сделать: открыть DevTools, вкладку Console.
+- Сделать: `const ws = new WebSocket('ws://localhost:3000/ws')`.
+- Сделать: `ws.onmessage = (m) => console.log(JSON.parse(m.data))`.
+- Сделать: `ws.send(JSON.stringify({ event: 'snapshot.request', data: null }))`.
+- Проверить: пришло событие `snapshot` с операторами и тикетами.
+- Проверить: каждые 3–8 секунд приходит `ticket.created`, следом `ticket.assigned` (режим `auto`).
+- Сделать: `ws.send(JSON.stringify({ event: 'session.identify', data: { role: 'supervisor' } }))`.
+- Сделать: `ws.send(JSON.stringify({ event: 'assignment.set-mode', data: { mode: 'manual' } }))`.
+- Проверить: пришло `assignment.mode-changed` с режимом `manual`.
+- Проверить: новые тикеты больше не назначаются (приходит `ticket.created` без `ticket.assigned`).
+- Сделать: `ws.send('not json')`.
+- Проверить: в логе сервера предупреждение `invalid JSON: not json`.
+- Проверить: соединение живо, события продолжают приходить.
+- Сделать: `ws.send(JSON.stringify({ event: 'ticket.close', data: {} }))`.
+- Проверить: в логе сервера предупреждение с ошибкой проверки.
+- Проверить: клиенту ничего не пришло.
+- Сделать: остановить сервер (Ctrl+C).
+- Проверить: процесс завершился сразу (таймеры движка сняты).
 
 ### Этап 5. Транспорт (`libs/shared/realtime`)
+
+> **Черновик в старом стиле.** Перед началом этапа переписывается по образцу этапа 3: структура шага, файлы, ссылки, чеклисты тестов.
 
 Как это работает: `docs/how-it-works.md`, раздел 5.
 
@@ -401,6 +511,8 @@
   → Тест: для каждой конфигурации токен отдаёт ожидаемую реализацию.
 
 ### Этап 6. Store очереди (`libs/queue`)
+
+> **Черновик в старом стиле.** Перед началом этапа переписывается по образцу этапа 3: структура шага, файлы, ссылки, чеклисты тестов.
 
 Как это работает: `docs/how-it-works.md`, раздел 6.
 
@@ -426,6 +538,8 @@
   → Экспортируется из публичного API.
 
 ### Этап 7. Web-приложение (`apps/web` + `libs/ui`)
+
+> **Черновик в старом стиле.** Перед началом этапа переписывается по образцу этапа 3: структура шага, файлы, ссылки, чеклисты тестов.
 
 Как это работает: `docs/how-it-works.md`, раздел 7.
 
@@ -471,6 +585,8 @@
   → Проверено в режиме `server` при остановленном сервере.
 
 ### Этап 8. Проверка v1
+
+> **Черновик в старом стиле.** Перед началом этапа переписывается по образцу этапа 3: структура шага, файлы, ссылки, чеклисты тестов.
 
 - **8.1** `npx nx run-many -t lint test build` по всем проектам.
   → Всё зелёное.
