@@ -110,16 +110,16 @@
 
 #### Шаг 4.4. Сессии
 
-- [ ] **`a connection opens a session in the engine`**
+- [x] **`a connection opens a session in the engine`**
   - Сделать: `connectSocket()`.
   - Проверить: `engine.connect` вызван один раз, со строкой.
-- [ ] **`each connection gets its own session id`**
+- [x] **`each connection gets its own session id`**
   - Сделать: `connectSocket()` два раза.
   - Проверить: два `sessionId` разные.
-- [ ] **`a disconnect closes the session of that socket`**
-  - Сделать: `connectSocket()` два раза (A и B), `gateway.handleDisconnect(A.socket)`.
-  - Проверить: `engine.disconnect` вызван один раз, с `sessionId` подключения A.
-- [ ] **`a disconnect of an unknown socket does nothing`**
+- [x] **`a disconnect closes the session of that socket`**
+  - Сделать: `connectSocket()` два раза (A и B), `gateway.handleDisconnect(B.socket)` (закрывается второе: код, который ошибочно берёт первую сессию из таблицы, на A случайно попал бы в правильную).
+  - Проверить: `engine.disconnect` вызван один раз, с `sessionId` подключения B.
+- [x] **`a disconnect of an unknown socket does nothing`**
   - Сделать: `gateway.handleDisconnect` с подключением, для которого не было `handleConnection`.
   - Проверить: `engine.disconnect` не вызван.
 
