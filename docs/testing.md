@@ -199,3 +199,198 @@
   - Проверить: событие для всех не роняет gateway (`expect(() => engineEmits({ recipient: { kind: 'all' }, event: MODE_CHANGED })).not.toThrow()`).
   - Проверить: B всё равно получил событие (`b.socket.send` вызван один раз).
   - Проверить: в логе одна ошибка (`error` вызван один раз).
+
+## 5. `libs/shared/realtime`
+
+Источник случаев — `docs/how-it-works.md`, раздел 5. План — `docs/plans/v1-plan.md`, этап 5.
+
+Время и случайные числа в тестах — `FakeTime` и `FakeRandom` из `@livedesk/desk-engine/testing` (шаг 5.1). `FakeRandom([0.5])` всегда отдаёт 0.5; `FakeRandom([a, b])` отдаёт числа по кругу.
+
+### Шаг 5.4. Пауза перед повторным подключением — `lib/reconnect-delay.spec.ts`
+
+- [x] **`returns a random pause up to the cap`** (таблица)
+  - Строки таблицы — номер попытки, случайное число, ожидаемая пауза:
+    - `0`, `0.5` — `500`;
+    - `1`, `0.5` — `1000`;
+    - `3`, `0.5` — `4000`;
+    - `5`, `0.5` — `15000` (потолок 30 000, а не 32 000);
+    - `10`, `0.5` — `15000`;
+    - `0`, `0` — `0` (нижняя граница);
+    - `0`, `0.9999` — `999` (пауза меньше потолка и целая).
+  - Считается пауза (`reconnectDelay(attempt, new FakeRandom([random]))`).
+  - Проверить: пауза равна ожидаемой (`toBe(expected)`).
+
+### Шаги 5.5–5.6. WebSocket-транспорт — `lib/web-socket-transport.spec.ts`
+
+**Подготовка** — функция `prepare(randoms: number[] = [0.5])`, вызывается в начале каждого теста. Возвращает `{ transport, time, createSocket, lastSocket, serverAccepts, serverSends, connectionDrops, received }`:
+- `time` — `new FakeTime()`.
+- `createSocket` — мок-фабрика `vi.fn((url: string) => …)`: создаёт поддельное подключение, кладёт его в массив `sockets` и возвращает (`as unknown as WebSocket`).
+- Поддельное подключение — `{ onopen: null, onmessage: null, onclose: null, send: vi.fn(), close: vi.fn(() => socket.onclose?.()) }`. `close` сам вызывает `onclose`, как настоящий браузер.
+- Провайдеры: `TestBed.configureTestingModule({ providers: [WebSocketTransport, { provide: REALTIME_URL, useValue: URL }, { provide: WEB_SOCKET_FACTORY, useValue: createSocket }, { provide: ENGINE_PORTS, useValue: { clock: time, random: new FakeRandom(randoms), scheduler: time } }] })`.
+- `transport` — `TestBed.inject(WebSocketTransport)`.
+- `lastSocket()` — последнее созданное подключение (`sockets.at(-1)`).
+- `serverAccepts()` — сервер принял подключение (`lastSocket().onopen?.()`).
+- `serverSends(data: unknown)` — сервер прислал сообщение (`lastSocket().onmessage?.({ data })`).
+- `connectionDrops()` — подключение оборвалось (`lastSocket().onclose?.()`).
+- `received` — массив событий из `transport.events$` (подписка в `prepare`).
+
+Вне `prepare()`:
+- Константа адреса: `const URL = 'ws://test/ws'`.
+- Константа события: `const MODE_CHANGED: ServerEvent = { event: 'assignment.mode-changed', data: { mode: 'manual' } }`.
+- Константа команды: `const SNAPSHOT_REQUEST: ClientCommand = { event: 'snapshot.request', data: null }`.
+- Шпион `warn` (`MockInstance`): в `beforeEach` — `vi.spyOn(console, 'warn').mockImplementation(() => undefined)`; в `afterEach` — `vi.restoreAllMocks()`.
+
+#### Шаг 5.5. Подключение, приём и отправка
+
+- [ ] **`starts offline`**
+  - Проверить: состояние `offline` (`transport.state()`).
+  - Проверить: подключение не создано (`createSocket` не вызван).
+- [ ] **`connect opens a socket to the url and is reconnecting`**
+  - Транспорт подключается (`transport.connect()`).
+  - Проверить: подключение создано по адресу (`createSocket` вызван один раз, с `URL`).
+  - Проверить: идёт попытка подключиться (`transport.state()` — `reconnecting`).
+- [ ] **`becomes connected when the server accepts`**
+  - Транспорт подключается (`transport.connect()`).
+  - Сервер принимает подключение (`serverAccepts()`).
+  - Проверить: соединение открыто (`transport.state()` — `connected`).
+- [ ] **`connect does nothing when already connecting`**
+  - Транспорт подключается два раза подряд (`transport.connect()`, `transport.connect()`).
+  - Проверить: подключение создано одно (`createSocket` вызван один раз).
+- [ ] **`a server event goes to events$`**
+  - Транспорт подключается, сервер принимает (`transport.connect()`, `serverAccepts()`).
+  - Сервер присылает событие (`serverSends(JSON.stringify(MODE_CHANGED))`).
+  - Проверить: событие пришло в поток (`received` — `[MODE_CHANGED]`).
+  - Проверить: предупреждений нет (`warn` не вызван).
+- [ ] **`an invalid message from the server is dropped with a warning`** (таблица)
+  - Строки таблицы — что прислал сервер:
+    - не JSON: `'not json'`;
+    - неизвестное событие: `JSON.stringify({ event: 'foo', data: null })`;
+    - не строка: `42`.
+  - Транспорт подключается, сервер принимает (`transport.connect()`, `serverAccepts()`).
+  - Сервер присылает некорректное сообщение (`serverSends(<data>)`).
+  - Проверить: в поток ничего не пришло (`received` пуст).
+  - Проверить: одно предупреждение (`warn` вызван один раз).
+- [ ] **`send passes the command to the socket when connected`**
+  - Транспорт подключается, сервер принимает (`transport.connect()`, `serverAccepts()`).
+  - Отправляется команда (`transport.send(SNAPSHOT_REQUEST)`).
+  - Проверить: команда ушла в подключение (`lastSocket().send` вызван один раз, с `JSON.stringify(SNAPSHOT_REQUEST)`).
+- [ ] **`send without a connection is dropped with a warning`**
+  - Команда отправляется до подключения (`transport.send(SNAPSHOT_REQUEST)`).
+  - Транспорт подключается, но сервер ещё не принял (`transport.connect()`).
+  - Команда отправляется ещё раз (`transport.send(SNAPSHOT_REQUEST)`).
+  - Проверить: в подключение ничего не ушло (`lastSocket().send` не вызван).
+  - Проверить: два предупреждения (`warn` вызван два раза).
+- [ ] **`disconnect closes the socket and goes offline`**
+  - Транспорт подключается, сервер принимает (`transport.connect()`, `serverAccepts()`).
+  - Транспорт отключается (`transport.disconnect()`).
+  - Проверить: подключение закрыто (`lastSocket().close` вызван один раз).
+  - Проверить: состояние `offline` (`transport.state()`).
+
+#### Шаг 5.6. Переподключение
+
+С `FakeRandom([0.5])` паузы такие: первая попытка — 500 мс, вторая — 1000 мс, третья — 2000 мс.
+
+- [ ] **`a drop starts reconnecting after a pause`**
+  - Транспорт подключается, сервер принимает (`transport.connect()`, `serverAccepts()`).
+  - Подключение обрывается (`connectionDrops()`).
+  - Проверить: идёт попытка подключиться (`transport.state()` — `reconnecting`).
+  - Проходит 499 мс (`time.advance(499)`).
+  - Проверить: новое подключение ещё не создано (`createSocket` вызван один раз).
+  - Проходит ещё 1 мс (`time.advance(1)`).
+  - Проверить: создано новое подключение (`createSocket` вызван два раза).
+- [ ] **`pauses grow while attempts fail`**
+  - Транспорт подключается, сервер принимает, подключение обрывается (`transport.connect()`, `serverAccepts()`, `connectionDrops()`).
+  - Проходит 500 мс, и вторая попытка тоже не удаётся (`time.advance(500)`, `connectionDrops()`).
+  - Проходит 999 мс (`time.advance(999)`).
+  - Проверить: третьей попытки ещё нет (`createSocket` вызван два раза).
+  - Проходит ещё 1 мс, и третья попытка не удаётся (`time.advance(1)`, `connectionDrops()`).
+  - Проверить: третья попытка была (`createSocket` вызван три раза).
+  - Проходит 1999 мс (`time.advance(1999)`).
+  - Проверить: четвёртой попытки ещё нет (`createSocket` вызван три раза).
+  - Проходит ещё 1 мс (`time.advance(1)`).
+  - Проверить: четвёртая попытка была (`createSocket` вызван четыре раза).
+- [ ] **`a successful reconnect resets the pauses`**
+  - Транспорт подключается, сервер принимает, подключение обрывается (`transport.connect()`, `serverAccepts()`, `connectionDrops()`).
+  - Проходит 500 мс, вторая попытка не удаётся (`time.advance(500)`, `connectionDrops()`).
+  - Проходит 1000 мс, третья попытка удаётся (`time.advance(1000)`, `serverAccepts()`).
+  - Проверить: соединение открыто (`transport.state()` — `connected`).
+  - Подключение снова обрывается (`connectionDrops()`).
+  - Проходит 500 мс (`time.advance(500)`).
+  - Проверить: новая попытка через 500 мс, а не через 2000 мс (`createSocket` вызван четыре раза).
+- [ ] **`a failed first attempt also retries`**
+  - Транспорт подключается, но первая попытка не удаётся (`transport.connect()`, `connectionDrops()`).
+  - Проходит 500 мс (`time.advance(500)`).
+  - Проверить: создано новое подключение (`createSocket` вызван два раза).
+- [ ] **`disconnect stops reconnecting`**
+  - Транспорт подключается, сервер принимает, подключение обрывается (`transport.connect()`, `serverAccepts()`, `connectionDrops()`).
+  - Транспорт отключается во время паузы (`transport.disconnect()`).
+  - Проходит 30 000 мс (`time.advance(30_000)`).
+  - Проверить: новых попыток нет (`createSocket` вызван один раз).
+  - Проверить: состояние `offline` (`transport.state()`).
+- [ ] **`disconnect does not count as a drop`**
+  - Транспорт подключается, сервер принимает (`transport.connect()`, `serverAccepts()`).
+  - Транспорт отключается (`transport.disconnect()`; поддельный `close` сам вызывает `onclose`, как браузер).
+  - Проходит 30 000 мс (`time.advance(30_000)`).
+  - Проверить: новых попыток нет (`createSocket` вызван один раз).
+  - Проверить: состояние `offline` (`transport.state()`).
+
+### Шаг 5.7. Демо-транспорт — `lib/demo-transport.spec.ts`
+
+**Подготовка** — функция `prepare(randoms: number[] = [0.5])`, вызывается в начале каждого теста. Возвращает `{ transport, time, received }`:
+- `time` — `new FakeTime()`.
+- Провайдеры: `TestBed.configureTestingModule({ providers: [DemoTransport, { provide: ENGINE_PORTS, useValue: { clock: time, random: new FakeRandom(randoms), scheduler: time } }] })`.
+- `transport` — `TestBed.inject(DemoTransport)`.
+- `received` — массив событий из `transport.events$` (подписка в `prepare`).
+
+Вне `prepare()`:
+- Константа команды: `const SNAPSHOT_REQUEST: ClientCommand = { event: 'snapshot.request', data: null }`.
+- Шпион `warn` на `console.warn`, как в 5.5–5.6.
+
+С `FakeRandom([0.5])` задержка события — 100 мс. При `connect()` движок берёт одно случайное число на интервал первого тикета; с 0.5 первый тикет появится через 5500 мс, так что в тестах ниже 1000 мс его нет.
+
+- [ ] **`starts offline`**
+  - Проверить: состояние `offline` (`transport.state()`).
+- [ ] **`connect becomes connected`**
+  - Транспорт подключается (`transport.connect()`).
+  - Проверить: соединение открыто (`transport.state()` — `connected`).
+- [ ] **`an event arrives after the delay`**
+  - Транспорт подключается (`transport.connect()`).
+  - Отправляется команда (`transport.send(SNAPSHOT_REQUEST)`).
+  - Проходит 99 мс (`time.advance(99)`).
+  - Проверить: событие ещё не пришло (`received` пуст).
+  - Проходит ещё 1 мс (`time.advance(1)`).
+  - Проверить: пришёл снапшот (`received` — одно событие, `event` — `snapshot`).
+- [ ] **`a later event never overtakes an earlier one`** (`prepare([0.1, 0.9])`)
+  - (Числа идут по кругу: 0.1 — интервал первого тикета, 0.9 — задержка первого события, 140 мс; 0.1 — задержка второго, 60 мс.)
+  - Транспорт подключается (`transport.connect()`).
+  - Отправляются две команды подряд (`transport.send(SNAPSHOT_REQUEST)` два раза).
+  - Проходит 139 мс (`time.advance(139)`).
+  - Проверить: не пришло ни одного события (`received` пуст; второе не обогнало первое на 60 мс).
+  - Проходит ещё 1 мс (`time.advance(1)`).
+  - Проверить: пришли оба события (`received` — два события).
+- [ ] **`connect does nothing when already connected`**
+  - Транспорт подключается два раза подряд (`transport.connect()`, `transport.connect()`).
+  - Отправляется команда (`transport.send(SNAPSHOT_REQUEST)`).
+  - Проходит 100 мс (`time.advance(100)`).
+  - Проверить: событие пришло один раз, а не два (`received` — одно событие).
+- [ ] **`disconnect drops undelivered events and goes offline`**
+  - Транспорт подключается, отправляется команда (`transport.connect()`, `transport.send(SNAPSHOT_REQUEST)`).
+  - Транспорт отключается до доставки (`transport.disconnect()`).
+  - Проходит 1000 мс (`time.advance(1000)`).
+  - Проверить: событие не пришло (`received` пуст).
+  - Проверить: состояние `offline` (`transport.state()`).
+- [ ] **`send without a connection is dropped with a warning`**
+  - Команда отправляется до подключения (`transport.send(SNAPSHOT_REQUEST)`).
+  - Проходит 1000 мс (`time.advance(1000)`).
+  - Проверить: событий нет (`received` пуст).
+  - Проверить: одно предупреждение (`warn` вызван один раз).
+
+### Шаг 5.8. Выбор транспорта — `lib/provide-realtime.spec.ts`
+
+- [ ] **`demo mode provides the demo transport`**
+  - Подключаются провайдеры демо-режима (`TestBed.configureTestingModule({ providers: [provideRealtime({ mode: 'demo' })] })`).
+  - Проверить: транспорт — демо (`TestBed.inject(SocketTransport)` — `toBeInstanceOf(DemoTransport)`).
+- [ ] **`server mode provides the WebSocket transport and the url`**
+  - Подключаются провайдеры режима сервера (`TestBed.configureTestingModule({ providers: [provideRealtime({ mode: 'server', url: 'ws://test/ws' })] })`).
+  - Проверить: транспорт — WebSocket (`TestBed.inject(SocketTransport)` — `toBeInstanceOf(WebSocketTransport)`).
+  - Проверить: адрес передан (`TestBed.inject(REALTIME_URL)` — `'ws://test/ws'`).

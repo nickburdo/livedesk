@@ -81,6 +81,8 @@
 | P19 | Время ожидания на экране обновляется от общего источника «текущее время», который тикает раз в секунду и подменяется в тестах. Reducers и selectors сами текущее время не берут. | Reducers остаются чистыми (CLAUDE.md), тесты детерминированы. |
 | P20 | Границы модулей Nx задаются тегами (`scope:*`, `type:*`) и правилом lint `enforce-module-boundaries`. Теги: `web` — `scope:client`, `type:app`; `server` — `scope:server`, `type:app`; `models` — `scope:shared`, `type:models`; `desk-engine` — `scope:shared`, `type:engine`; `realtime` — `scope:client`, `type:data-access`; `queue` — `scope:client`, `type:state`; `ui` — `scope:client`, `type:ui`. По scope: `client` → `client`, `shared`; `server` → `server`, `shared`; `shared` → `shared`. По type: `app` → все библиотеки; `state` → `data-access`, `models`; `data-access` → `engine`, `models`; `ui` → `models`; `engine` → `models`; `models` → ничего. Запрещённые пакеты: `type:models` и `type:engine` — `@angular/*`, `@nestjs/*`, `@ngrx/*`, `rxjs`; `type:ui` — `@ngrx/*`. | Делает правила зависимостей из CLAUDE.md проверяемыми. |
 | P21 | Один оператор может быть открыт в нескольких сессиях (вкладках). Он остаётся реальным, пока жива хотя бы одна его сессия; грейс-период P10 начинается, когда закрыта последняя. | Перезагрузка вкладки и две вкладки не требуют особой логики. |
+| P22 | Состояния WebSocket-транспорта: `offline` — не подключён и не пытается (до `connect()` и после `disconnect()`); `reconnecting` — идёт попытка подключиться, первая после `connect()` или повторная после обрыва; `connected` — соединение открыто. Повторные попытки бесконечные. Время, случайность, таймеры и само WebSocket-подключение транспорт получает через DI: порты движка (`ENGINE_PORTS`) и фабрику подключения (`WEB_SOCKET_FACTORY`). | Состояния не были определены; лимита попыток в P14 нет. Тесты транспорта управляют временем так же, как тесты движка. |
+| P23 | Демо-транспорт задерживает только события, не команды; задержка случайная (P16), но событие не приходит раньше предыдущего. Состояние демо-транспорта — `offline` до `connect()` и после `disconnect()`, между ними всегда `connected`. Команда, отправленная без соединения, в обоих транспортах отбрасывается с `console.warn` (уточнение P15). | Случайная задержка без этого переставляла бы события (`ticket.assigned` раньше `ticket.created`), а настоящий WebSocket порядок сохраняет. Предупреждение в консоли показывает, если кнопка по ошибке осталась активной. |
 
 ---
 
@@ -516,22 +518,463 @@ logger.warn(`invalid JSON: ${JSON.stringify(frameString.slice(0, 200))}`);
 
 ### Этап 5. Транспорт (`libs/shared/realtime`)
 
-> **Черновик в старом стиле.** Перед началом этапа переписывается по образцу этапа 3: структура шага, файлы, ссылки, чеклисты тестов.
+Транспорт прячет от приложения, откуда приходят события: с сервера по WebSocket или из движка в той же вкладке. Своей предметной логики у него нет. Папка — `libs/shared/realtime/src`.
 
-Как это работает: `docs/how-it-works.md`, раздел 5.
+**Ссылки.** Если часть упоминается раньше, чем описана, рядом стоит «см. ниже «раздел»». Код прошлых этапов указан номером шага и файлом.
 
-- **5.1** Интерфейс `SocketTransport`: поток входящих событий, отправка команды, сигнал состояния соединения, подключение и отключение.
-  → Интерфейс и DI-токен экспортируются.
-- **5.2** Чистая функция расчёта задержки переподключения (P14).
-  → Тесты: рост задержки, потолок, границы jitter'а.
-- **5.3** `WebSocketTransport`: подключение по URL из конфига, проверка входящих парсером (2.10), отправка команд, отказ от отправки без соединения (P15).
-  → Тесты с подменённым `WebSocket`.
-- **5.4** `WebSocketTransport`: переподключение с backoff (5.2), сигнал состояния `connected` / `reconnecting` / `offline`, сброс счётчика попыток после успешного подключения.
-  → Тесты на переходы состояний и на расписание попыток (с управляемым временем).
-- **5.5** `DemoTransport`: движок в браузере с реальными портами из движка (3.1), одна сессия, задержка доставки (P16), состояние всегда `connected`.
-  → Тест: команда доходит до движка, события доходят до подписчика.
-- **5.6** Provider-функция, которая по конфигурации подключает нужную реализацию под общий токен (D11).
-  → Тест: для каждой конфигурации токен отдаёт ожидаемую реализацию.
+---
+
+#### 5.1. Тестовые часы и случайные числа движка — для других библиотек.
+
+Файлы — `libs/shared/desk-engine/src/testing.ts`, `tsconfig.base.json`.
+
+**Описание:** тесты транспорта управляют временем и случайностью так же, как тесты движка (P22). `FakeTime` и `FakeRandom` лежат в движке (шаг 3.2, `testing-kit/`), но наружу не экспортируются: в публичный API движка тестовый код попадать не должен.
+
+**Файл `testing.ts`** — отдельная точка входа движка только для тестов.
+
+```ts
+export * from './lib/testing-kit/fake-time';
+export * from './lib/testing-kit/fake-random';
+```
+
+**Обновление `tsconfig.base.json`** — в `paths` добавить:
+```
+"@livedesk/desk-engine/testing": ["./libs/shared/desk-engine/src/testing.ts"]
+```
+
+**Тесты:** нет (проверка — импорт `@livedesk/desk-engine/testing` в тестах 5.4).
+
+**Выполнено 2026-12-14.**
+
+---
+
+#### 5.2. Интерфейс транспорта.
+
+Файлы — `lib/socket-transport.ts`, `index.ts`.
+
+**Описание:** `docs/how-it-works.md`, раздел 5, «Зачем нужен».
+
+**Удалить заготовку Nx:**
+- папку `lib/realtime/` (компонент `Realtime` с шаблоном, стилями и тестом)
+- его экспорт из `index.ts`
+
+**Абстрактный класс `SocketTransport`** — общий вид обеих реализаций.
+Класс сам служит токеном DI: приложение получает транспорт через `inject(SocketTransport)`, не зная, какая реализация подставлена (D11).
+
+```ts
+export abstract class SocketTransport {
+  abstract readonly events$: Observable<ServerEvent>;
+  abstract readonly state: Signal<ConnectionState>;
+  abstract connect(): void;
+  abstract disconnect(): void;
+  abstract send(command: ClientCommand): void;
+}
+```
+
+- `events$` — поток входящих событий (`Observable` из `rxjs`; его слушают effects очереди)
+- `state` — состояние соединения (`Signal` из `@angular/core`; его читает индикатор на экране)
+- `ServerEvent`, `ClientCommand`, `ConnectionState` — из `@livedesk/models` (шаги 2.4, 2.6, 2.9)
+
+**Обновление `index.ts`:**
+```ts
+export * from './lib/socket-transport';
+```
+
+**Обновление `package.json`** — в `peerDependencies` добавить пакеты, которые импортирует класс (иначе lint падает на правиле `@nx/dependency-checks`):
+```json
+"@livedesk/models": "0.0.1",
+"rxjs": "^7.8.0"
+```
+
+**Тесты:** нет (класс без кода).
+
+**Выполнено 2026-12-14.**
+
+---
+
+#### 5.3. Токены DI.
+
+Файлы — `lib/realtime-tokens.ts`, `index.ts`.
+
+**Описание:** CLAUDE.md, раздел Testing: время, случайность и таймеры внедряются.
+
+**Токен `ENGINE_PORTS`** — часы, случайные числа и таймеры для транспорта и демо-движка.
+По умолчанию — настоящие порты из движка (шаг 3.1, `ports/system-ports.ts`). Тесты подставляют `FakeTime` и `FakeRandom` (см. выше «5.1»).
+
+```ts
+export const ENGINE_PORTS = new InjectionToken<EnginePorts>('ENGINE_PORTS', {
+  providedIn: 'root',
+  factory: () => ({ clock: systemClock, random: systemRandom, scheduler: new SystemScheduler() }),
+});
+```
+
+**Токен `WEB_SOCKET_FACTORY`** — функция, которая создаёт подключение.
+Тесты подставляют функцию, которая возвращает поддельное подключение.
+
+```ts
+export const WEB_SOCKET_FACTORY = new InjectionToken<(url: string) => WebSocket>('WEB_SOCKET_FACTORY', {
+  providedIn: 'root',
+  factory: () => (url) => new WebSocket(url),
+});
+```
+
+**Токен `REALTIME_URL`** — адрес сервера для WebSocket-транспорта.
+Значения по умолчанию нет: его кладёт `provideRealtime` (см. ниже «5.8»).
+
+```ts
+export const REALTIME_URL = new InjectionToken<string>('REALTIME_URL');
+```
+
+**Обновление `index.ts`:**
+```ts
+export * from './lib/realtime-tokens';
+```
+
+**Обновление `package.json`** — в `peerDependencies` добавить:
+```json
+"@livedesk/desk-engine": "0.0.1"
+```
+
+**Тесты:** нет (токены без логики). Коммит — вместе с 5.4: до первого спека `nx test realtime` падает с «No tests found».
+
+**Выполнено 2026-12-14.**
+
+---
+
+#### 5.4. Пауза перед повторным подключением.
+
+Файл — `lib/reconnect-delay.ts`.
+
+**Описание:** `docs/how-it-works.md`, раздел 5, «Переподключение»; P14.
+
+**Константы** — вне функции.
+
+```ts
+const BASE_DELAY_MS = 1000;
+const MAX_DELAY_MS = 30000;
+```
+
+**Функция `reconnectDelay`** — пауза перед попыткой номер `attempt` (первая повторная попытка — 0).
+
+```ts
+export function reconnectDelay(attempt: number, random: Random): number
+```
+
+- потолок паузы: `const cap = Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** attempt)`
+- возвращает случайную паузу от 0 до потолка: `Math.floor(random.next() * cap)` (full jitter, P14)
+
+`Random` — из `@livedesk/desk-engine` (шаг 3.1).
+
+**Тесты:** по чеклисту `docs/testing.md`, шаг 5.4, файл `lib/reconnect-delay.spec.ts`.
+
+**Выполнено 2026-12-14.** Тесты: 1 (таблица, 7 строк).
+
+---
+
+#### 5.5. WebSocket-транспорт: подключение, приём и отправка.
+
+Файлы — `lib/web-socket-transport.ts`, `index.ts`.
+
+**Описание:** `docs/how-it-works.md`, раздел 5, «Две реализации»; P15; P23.
+
+**Класс `WebSocketTransport`:**
+- декоратор `@Injectable()` (без него DI не сможет создать класс, см. ниже «5.8»)
+- `extends SocketTransport` (см. выше «5.2»)
+- поля:
+  - `private readonly url = inject(REALTIME_URL)`
+  - `private readonly createSocket = inject(WEB_SOCKET_FACTORY)`
+  - `private readonly incoming = new Subject<ServerEvent>()` — входящие события
+  - `private readonly connectionState = signal<ConnectionState>('offline')`
+  - `private socket: WebSocket | null = null` — текущее подключение
+  - `readonly events$ = this.incoming.asObservable()`
+  - `readonly state = this.connectionState.asReadonly()`
+- методы:
+
+**Метод `connect`**
+
+```ts
+connect(): void
+```
+
+- если состояние не `offline`, **заканчивает работу** (уже подключён или подключается)
+- состояние — `reconnecting` (идёт попытка подключиться, P22)
+- открывает подключение: `this.open()`
+
+**Метод `open`**
+
+```ts
+private open(): void
+```
+
+- `this.socket = this.createSocket(this.url)`
+- `this.socket.onopen = () => this.handleOpen()`
+- `this.socket.onmessage = (message) => this.handleMessage(message.data)`
+- `this.socket.onclose = () => this.handleClose()`
+
+**Метод `handleOpen`**
+
+```ts
+private handleOpen(): void
+```
+
+- состояние — `connected`
+
+**Метод `handleMessage`**
+
+```ts
+private handleMessage(data: unknown): void
+```
+
+- если `data` не строка, пишет `console.warn` и **заканчивает работу**
+- внутри `try`: `JSON.parse(data)`
+- в `catch`:
+  - пишет `console.warn`: `invalid JSON from server`
+  - **заканчивает работу**
+- `const result = parseServerEvent(json)` (шаг 2.10, `@livedesk/models`)
+- если `!result.success`:
+  - пишет `console.warn` с `result.error`
+  - **заканчивает работу**
+- `this.incoming.next(result.data)`
+
+**Метод `handleClose`** — подключение закрылось не по `disconnect` (обрыв или неудачная попытка).
+
+```ts
+private handleClose(): void
+```
+
+- `this.socket = null`
+- состояние — `offline` (в 5.6 этот метод заменяется: вместо `offline` — повторная попытка)
+
+**Метод `disconnect`**
+
+```ts
+disconnect(): void
+```
+
+- если состояние `offline`, **заканчивает работу**
+- состояние — `offline`
+- если подключение есть:
+  - снимает обработчик закрытия: `this.socket.onclose = null` (закрытие по `disconnect` — не обрыв)
+  - `this.socket.close()`
+  - `this.socket = null`
+
+**Метод `send`**
+
+```ts
+send(command: ClientCommand): void
+```
+
+- если состояние не `connected` или подключения нет:
+  - пишет `console.warn`: `` `Command ${command.event} dropped: not connected` `` (P15, P23)
+  - **заканчивает работу**
+- `this.socket.send(JSON.stringify(command))`
+
+**Обновление `index.ts`:**
+```ts
+export * from './lib/web-socket-transport';
+```
+
+**Тесты:** по чеклисту `docs/testing.md`, шаг 5.5, файл `lib/web-socket-transport.spec.ts`.
+
+---
+
+#### 5.6. WebSocket-транспорт: переподключение.
+
+Файл — `lib/web-socket-transport.ts`.
+
+**Описание:** `docs/how-it-works.md`, раздел 5, «Переподключение»; P14; P22.
+
+**Обновление класса `WebSocketTransport`** (см. выше «5.5»):
+- новые поля:
+  - `private readonly ports = inject(ENGINE_PORTS)` (см. выше «5.3»)
+  - `private attempt = 0` — номер следующей повторной попытки
+  - `private retryTimer: TimerId | null = null` — таймер следующей попытки (`TimerId` из `@livedesk/desk-engine`)
+- изменённые методы `handleOpen`, `handleClose`, `disconnect` (описаны целиком ниже)
+- новые методы:
+
+**Метод `scheduleRetry`**
+
+```ts
+private scheduleRetry(): void
+```
+
+- `const delay = reconnectDelay(this.attempt, this.ports.random)` (см. выше «5.4»)
+- `this.attempt += 1`
+- `this.retryTimer = this.ports.scheduler.schedule(() => this.retry(), delay)`
+
+**Метод `retry`**
+
+```ts
+private retry(): void
+```
+
+- `this.retryTimer = null`
+- открывает подключение: `this.open()`
+
+**Метод `handleOpen`** — заменяет метод из 5.5.
+
+```ts
+private handleOpen(): void
+```
+
+- `this.attempt = 0` (после удачного подключения паузы снова начинаются с 1 с)
+- состояние — `connected`
+
+**Метод `handleClose`** — заменяет метод из 5.5.
+
+```ts
+private handleClose(): void
+```
+
+- `this.socket = null`
+- состояние — `reconnecting`
+- `this.scheduleRetry()`
+
+**Метод `disconnect`** — заменяет метод из 5.5.
+
+```ts
+disconnect(): void
+```
+
+- если состояние `offline`, **заканчивает работу**
+- состояние — `offline`
+- если таймер попытки есть:
+  - `this.ports.scheduler.cancel(this.retryTimer)`
+  - `this.retryTimer = null`
+- `this.attempt = 0`
+- если подключение есть:
+  - снимает обработчик закрытия: `this.socket.onclose = null`
+  - `this.socket.close()`
+  - `this.socket = null`
+
+**Тесты:** по чеклисту `docs/testing.md`, шаг 5.6, тот же файл.
+
+---
+
+#### 5.7. Демо-транспорт.
+
+Файлы — `lib/demo-transport.ts`, `index.ts`.
+
+**Описание:** `docs/how-it-works.md`, раздел 5, «Две реализации»; P16; P23.
+
+**Константы** — вне класса.
+
+```ts
+const DEMO_SESSION_ID = 'demo';
+const MIN_DELAY_MS = 50;
+const MAX_DELAY_MS = 150;
+```
+
+**Класс `DemoTransport`:**
+- декоратор `@Injectable()`
+- `extends SocketTransport` (см. выше «5.2»)
+- поля:
+  - `private readonly ports = inject(ENGINE_PORTS)` (см. выше «5.3»)
+  - `private readonly engine = new DeskEngine(this.ports, DEFAULT_ENGINE_CONFIG)` (шаг 3.3, `@livedesk/desk-engine`)
+  - `private readonly incoming = new Subject<ServerEvent>()`
+  - `private readonly connectionState = signal<ConnectionState>('offline')`
+  - `private readonly pending = new Set<TimerId>()` — таймеры событий, которые ещё не доставлены
+  - `private lastDeliveryAt = 0` — время доставки последнего запланированного события
+  - `private unsubscribe: (() => void) | null = null` — отписка от событий движка
+  - `readonly events$ = this.incoming.asObservable()`
+  - `readonly state = this.connectionState.asReadonly()`
+- методы:
+
+**Метод `deliverLater`** — доставляет событие с задержкой, не нарушая порядок (P23).
+
+```ts
+private deliverLater(message: ServerEvent): void
+```
+
+- `const now = this.ports.clock.now()`
+- случайная задержка: `const delay = MIN_DELAY_MS + this.ports.random.next() * (MAX_DELAY_MS - MIN_DELAY_MS)`
+- время доставки — не раньше предыдущего события: `const at = Math.max(this.lastDeliveryAt, now + delay)`
+- `this.lastDeliveryAt = at`
+- ставит таймер на `at - now`; когда сработал:
+  - удаляет его из `pending`
+  - `this.incoming.next(message)`
+- добавляет таймер в `pending`
+
+**Метод `connect`**
+
+```ts
+connect(): void
+```
+
+- если состояние `connected`, **заканчивает работу**
+- подписывается на движок: `this.unsubscribe = this.engine.subscribe((event) => this.deliverLater(event.event))` (адресат не проверяется: сессия в движке одна, все события — для неё)
+- `this.engine.connect(DEMO_SESSION_ID)` (шаг 3.5)
+- `this.engine.start()` (шаг 3.11) — после подписки, чтобы ни одно событие не прошло мимо
+- состояние — `connected`
+
+**Метод `disconnect`**
+
+```ts
+disconnect(): void
+```
+
+- если состояние `offline`, **заканчивает работу**
+- `this.engine.disconnect(DEMO_SESSION_ID)`
+- `this.engine.stop()`
+- отписывается: `this.unsubscribe?.()`, затем `this.unsubscribe = null`
+- снимает недоставленные события: `cancel` каждого таймера из `pending`, затем `pending.clear()`
+- состояние — `offline`
+
+**Метод `send`** — команда уходит в движок сразу, без задержки (P23).
+
+```ts
+send(command: ClientCommand): void
+```
+
+- если состояние не `connected`:
+  - пишет `console.warn`: `` `Command ${command.event} dropped: not connected` ``
+  - **заканчивает работу**
+- `this.engine.handleCommand(DEMO_SESSION_ID, command)` (шаг 3.6)
+
+**Обновление `index.ts`:**
+```ts
+export * from './lib/demo-transport';
+```
+
+**Тесты:** по чеклисту `docs/testing.md`, шаг 5.7, файл `lib/demo-transport.spec.ts`.
+
+---
+
+#### 5.8. Выбор транспорта по конфигурации.
+
+Файлы — `lib/provide-realtime.ts`, `index.ts`.
+
+**Описание:** `docs/how-it-works.md`, раздел 5, «Зачем нужен»; D11.
+
+**Тип `RealtimeConfig`** — режим и, для сервера, адрес.
+
+```ts
+export type RealtimeConfig =
+  | { readonly mode: 'demo' }
+  | { readonly mode: 'server'; readonly url: string };
+```
+
+**Функция `provideRealtime`** — провайдеры транспорта для приложения (подключается в этапе 7).
+
+```ts
+export function provideRealtime(config: RealtimeConfig): EnvironmentProviders
+```
+
+- `switch` по `config.mode`:
+  - `demo` — возвращает `makeEnvironmentProviders([{ provide: SocketTransport, useClass: DemoTransport }])`
+  - `server` — возвращает `makeEnvironmentProviders([...])` с двумя провайдерами:
+    - `{ provide: REALTIME_URL, useValue: config.url }` (см. выше «5.3»)
+    - `{ provide: SocketTransport, useClass: WebSocketTransport }`
+  - `default` — проверка `never` (исчерпывающий `switch`, CLAUDE.md)
+
+`makeEnvironmentProviders` и `EnvironmentProviders` — из `@angular/core`. Транспорт здесь не подключается: `connect()` вызовет приложение (этап 7).
+
+**Обновление `index.ts`:**
+```ts
+export * from './lib/provide-realtime';
+```
+
+**Тесты:** по чеклисту `docs/testing.md`, шаг 5.8, файл `lib/provide-realtime.spec.ts`.
 
 ### Этап 6. Store очереди (`libs/queue`)
 
@@ -655,3 +1098,4 @@ logger.warn(`invalid JSON: ${JSON.stringify(frameString.slice(0, 200))}`);
 | 2026-12-10 | Новый шаг 3.15 бис: файлы движка разложены по папкам `state/`, `sessions/`, `commands/`, `assignment/`, `generator/`, `emitter/`, `ports/`, `testing-kit/`, `utils/`; тесты лежат рядом с кодом. Номера 3.16 и 3.17 не меняются. | В корне `src/lib` больше 30 файлов, нужный файл искать долго. Тесты рядом с кодом: открыв папку, видишь и код части, и её тесты. | Автор |
 | 2026-12-12 | Код-ревью 3.17: автоназначение пропускает операторов в грейс-периоде; когда грейс-период отменён (оператор вернулся), движок пробует автоназначение. После `stop()` и `start()` оператор без сессии сразу виртуальный. | Иначе тикет до 30 секунд висит у оператора, которого нет, хотя свободный оператор мог взять его сразу. | Автор |
 | 2026-12-12 | Этап 4 переписан по шагам 4.1–4.7. Кадры WebSocket разбирает своя функция `parseWsFrame` (`messageParser` у `WsAdapter`) и отдаёт всё в один обработчик gateway, где стоит парсер команд. Заготовка Nx (`AppController`, `AppService`, префикс `api`) удаляется. Адрес — `ws://localhost:<PORT>/ws`, `PORT` по умолчанию 3000. Ручная проверка — в консоли браузера. | `WsAdapter` по умолчанию молча выбрасывает невалидный JSON и неизвестный `event`, а по `messages.md` некорректное сообщение пишется в лог. HTTP-эндпоинтов в v1 нет. Консоль браузера не требует установки. | Автор |
+| 2026-12-13 | Этап 5 переписан по образцу этапа 4: шаги 5.1–5.8 с файлами, сигнатурами и действиями. Добавлены P22 (состояния соединения, внедрение времени и подключения) и P23 (порядок и задержка в демо, команды без соединения). | Старый текст этапа не позволял писать код по плану; нерешённые вопросы решены с автором до начала этапа. | Автор |

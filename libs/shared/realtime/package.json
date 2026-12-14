@@ -2,7 +2,10 @@
   "name": "@livedesk/realtime",
   "version": "0.0.1",
   "peerDependencies": {
-    "@angular/core": "^22.2.0"
+    "@angular/core": "^22.2.0",
+    "@livedesk/desk-engine": "0.0.1",
+    "@livedesk/models": "0.0.1",
+    "rxjs": "^7.8.0"
   },
   "sideEffects": false,
   "private": true

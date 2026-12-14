@@ -19,7 +19,10 @@
       "@livedesk/desk-engine": ["./libs/shared/desk-engine/src/index.ts"],
       "@livedesk/realtime": ["./libs/shared/realtime/src/index.ts"],
       "@livedesk/queue": ["./libs/queue/src/index.ts"],
-      "@livedesk/ui": ["./libs/ui/src/index.ts"]
+      "@livedesk/ui": ["./libs/ui/src/index.ts"],
+      "@livedesk/desk-engine/testing": [
+        "./libs/shared/desk-engine/src/testing.ts"
+      ]
     }
   },
   "exclude": ["node_modules", "tmp"]
