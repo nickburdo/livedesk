@@ -222,46 +222,98 @@
 
 ### Шаги 5.5–5.6. WebSocket-транспорт — `lib/web-socket-transport.spec.ts`
 
-**Подготовка** — функция `prepare(randoms: number[] = [0.5])`, вызывается в начале каждого теста. Возвращает `{ transport, time, createSocket, lastSocket, serverAccepts, serverSends, connectionDrops, received }`:
-- `time` — `new FakeTime()`.
-- `createSocket` — мок-фабрика `vi.fn((url: string) => …)`: создаёт поддельное подключение, кладёт его в массив `sockets` и возвращает (`as unknown as WebSocket`).
-- Поддельное подключение — `{ onopen: null, onmessage: null, onclose: null, send: vi.fn(), close: vi.fn(() => socket.onclose?.()) }`. `close` сам вызывает `onclose`, как настоящий браузер.
-- Провайдеры: `TestBed.configureTestingModule({ providers: [WebSocketTransport, { provide: REALTIME_URL, useValue: URL }, { provide: WEB_SOCKET_FACTORY, useValue: createSocket }, { provide: ENGINE_PORTS, useValue: { clock: time, random: new FakeRandom(randoms), scheduler: time } }] })`.
-- `transport` — `TestBed.inject(WebSocketTransport)`.
-- `lastSocket()` — последнее созданное подключение (`sockets.at(-1)`).
-- `serverAccepts()` — сервер принял подключение (`lastSocket().onopen?.()`).
-- `serverSends(data: unknown)` — сервер прислал сообщение (`lastSocket().onmessage?.({ data })`).
-- `connectionDrops()` — подключение оборвалось (`lastSocket().onclose?.()`).
-- `received` — массив событий из `transport.events$` (подписка в `prepare`).
+**Подготовка.**
 
-Вне `prepare()`:
-- Константа адреса: `const URL = 'ws://test/ws'`.
-- Константа события: `const MODE_CHANGED: ServerEvent = { event: 'assignment.mode-changed', data: { mode: 'manual' } }`.
-- Константа команды: `const SNAPSHOT_REQUEST: ClientCommand = { event: 'snapshot.request', data: null }`.
-- Шпион `warn` (`MockInstance`): в `beforeEach` — `vi.spyOn(console, 'warn').mockImplementation(() => undefined)`; в `afterEach` — `vi.restoreAllMocks()`.
+**Идея.** Настоящего сервера в тесте нет. Транспорт получает вместо `WebSocket` поддельное подключение — простой объект с теми же полями. Транспорт сам записывает свои функции в его `onopen`, `onmessage` и `onclose`. Тест вызывает эти функции, как это сделал бы браузер, и так играет за сервер: «сервер принял», «сервер прислал», «связь оборвалась».
+
+- Константа адреса (`const URL = 'ws://test/ws'`).
+- Константа события (`const MODE_CHANGED: ServerEvent = { event: 'assignment.mode-changed', data: { mode: 'manual' } }`).
+- Константа команды (`const SNAPSHOT_REQUEST: ClientCommand = { event: 'snapshot.request', data: null }`).
+- Интерфейс поддельного подключения (тип `Mock`из `vitest`)
+```ts
+interface FakeSocket {
+  onopen: (() => void) | null;
+  onclose: (() => void) | null;
+  onmessage: ((message: { data: unknown }) => void) | null;
+  send: Mock;
+  close: Mock;
+}
+```
+- Шпион (`let warn: MockInstance`)
+  - в `beforeEach`: `warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)`
+  - в `afterEach` — `vi.restoreAllMocks()`
+
+- **Функция `prepare(randoms: number[] = [0.5])`**, вызывается в начале каждого теста.
+1. Часы — `const time = new FakeTime()`.
+2. Массив созданных подключений — `const sockets: FakeSocket[] = []`.
+3. Мок-фабрика `createSocket` (`close` сам вызывает `onclose`, как браузер после `close()`)
+```ts
+const createSocket = vi.fn<(url: string) => WebSocket>(() => {
+  const socket: FakeSocket = {
+    onopen: null,
+    onmessage: null,
+    onclose: null,
+    send: vi.fn(),
+    close: vi.fn(() => socket.onclose?.()),
+  };
+  sockets.push(socket);
+  return socket as unknown as WebSocket;
+});
+```   
+4. Провайдеры в `TestBed`: транспорт и три токена: `REALTIME_URL`, `WEB_SOCKET_FACTORY`, `ENGINE_PORTS`
+```ts
+TestBed.configureTestingModule({
+      providers: [
+        WebSocketTransport,
+        { provide: REALTIME_URL, useValue: URL },
+        { provide: WEB_SOCKET_FACTORY, useValue: createSocket },
+        {
+          provide: ENGINE_PORTS,
+          useValue: {
+            clock: time,
+            random: new FakeRandom(randoms),
+            scheduler: time,
+          },
+        },
+      ],
+    });
+```
+5. Транспорт — `const transport = TestBed.inject(WebSocketTransport)`.
+6. Функции - помощники:
+   - `lastSocket` — текущее подключение, то есть последнее в `sockets`, после переподключения это уже будет новое подключение (`const lastSocket = () => sockets[sockets.length - 1];`)
+   - `serverAccepts` — сервер принял подключение (`const serverAccepts = () => lastSocket().onopen?.();`)
+   - `serverSends` — сервер прислал сообщение (`const serverSends = (data: unknown) => lastSocket().onmessage?.({ data });`)
+   - `connectionDrops` — связь оборвалась (`const connectionDrops = () => lastSocket().onclose?.();`)
+7. Входящие события по подписке на `transport.events$` складываются в массив `received`:
+```ts
+const received: ServerEvent[] = [];
+transport.events$.subscribe((event: ServerEvent) => received.push(event));
+```   
+
+8. Возвращает `{ transport, time, createSocket, received, lastSocket, serverAccepts, serverSends, connectionDrops }`.
 
 #### Шаг 5.5. Подключение, приём и отправка
 
-- [ ] **`starts offline`**
+- [x] **`starts offline`**
   - Проверить: состояние `offline` (`transport.state()`).
   - Проверить: подключение не создано (`createSocket` не вызван).
-- [ ] **`connect opens a socket to the url and is reconnecting`**
+- [x] **`connect opens a socket to the url and is reconnecting`**
   - Транспорт подключается (`transport.connect()`).
   - Проверить: подключение создано по адресу (`createSocket` вызван один раз, с `URL`).
   - Проверить: идёт попытка подключиться (`transport.state()` — `reconnecting`).
-- [ ] **`becomes connected when the server accepts`**
+- [x] **`becomes connected when the server accepts`**
   - Транспорт подключается (`transport.connect()`).
   - Сервер принимает подключение (`serverAccepts()`).
   - Проверить: соединение открыто (`transport.state()` — `connected`).
-- [ ] **`connect does nothing when already connecting`**
+- [x] **`connect does nothing when already connecting`**
   - Транспорт подключается два раза подряд (`transport.connect()`, `transport.connect()`).
   - Проверить: подключение создано одно (`createSocket` вызван один раз).
-- [ ] **`a server event goes to events$`**
+- [x] **`a server event goes to events$`**
   - Транспорт подключается, сервер принимает (`transport.connect()`, `serverAccepts()`).
   - Сервер присылает событие (`serverSends(JSON.stringify(MODE_CHANGED))`).
   - Проверить: событие пришло в поток (`received` — `[MODE_CHANGED]`).
   - Проверить: предупреждений нет (`warn` не вызван).
-- [ ] **`an invalid message from the server is dropped with a warning`** (таблица)
+- [x] **`an invalid message from the server is dropped with a warning`** (таблица)
   - Строки таблицы — что прислал сервер:
     - не JSON: `'not json'`;
     - неизвестное событие: `JSON.stringify({ event: 'foo', data: null })`;
@@ -270,17 +322,17 @@
   - Сервер присылает некорректное сообщение (`serverSends(<data>)`).
   - Проверить: в поток ничего не пришло (`received` пуст).
   - Проверить: одно предупреждение (`warn` вызван один раз).
-- [ ] **`send passes the command to the socket when connected`**
+- [x] **`send passes the command to the socket when connected`**
   - Транспорт подключается, сервер принимает (`transport.connect()`, `serverAccepts()`).
   - Отправляется команда (`transport.send(SNAPSHOT_REQUEST)`).
   - Проверить: команда ушла в подключение (`lastSocket().send` вызван один раз, с `JSON.stringify(SNAPSHOT_REQUEST)`).
-- [ ] **`send without a connection is dropped with a warning`**
+- [x] **`send without a connection is dropped with a warning`**
   - Команда отправляется до подключения (`transport.send(SNAPSHOT_REQUEST)`).
   - Транспорт подключается, но сервер ещё не принял (`transport.connect()`).
   - Команда отправляется ещё раз (`transport.send(SNAPSHOT_REQUEST)`).
   - Проверить: в подключение ничего не ушло (`lastSocket().send` не вызван).
   - Проверить: два предупреждения (`warn` вызван два раза).
-- [ ] **`disconnect closes the socket and goes offline`**
+- [x] **`disconnect closes the socket and goes offline`**
   - Транспорт подключается, сервер принимает (`transport.connect()`, `serverAccepts()`).
   - Транспорт отключается (`transport.disconnect()`).
   - Проверить: подключение закрыто (`lastSocket().close` вызван один раз).

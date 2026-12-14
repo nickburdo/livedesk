@@ -776,6 +776,8 @@ export * from './lib/web-socket-transport';
 
 **Тесты:** по чеклисту `docs/testing.md`, шаг 5.5, файл `lib/web-socket-transport.spec.ts`.
 
+**Выполнено 2026-12-14.** Тесты: 9.
+
 ---
 
 #### 5.6. WebSocket-транспорт: переподключение.
