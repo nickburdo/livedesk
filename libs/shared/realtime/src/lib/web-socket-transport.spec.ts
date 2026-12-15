@@ -290,4 +290,42 @@ describe('WebSocketTransport', () => {
       expect(createSocket).toHaveBeenCalledTimes(3);
     });
   });
+
+  suite('After code review', () => {
+    it('a failed socket creation counts as a drop', () => {
+      const { transport, serverAccepts, time, createSocket } = prepare();
+      createSocket.mockImplementationOnce(() => {
+        throw new Error('bad url');
+      });
+      const error = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      transport.connect();
+
+      expect(transport.state()).toBe('reconnecting');
+      expect(error).toHaveBeenCalledOnce();
+
+      time.advance(500);
+
+      expect(createSocket).toHaveBeenCalledTimes(2);
+
+      serverAccepts();
+
+      expect(transport.state()).toBe('connected');
+    });
+
+    it('destroying the injector closes the socket', () => {
+      const { transport, serverAccepts, lastSocket, time, createSocket } =
+        prepare();
+      transport.connect();
+      serverAccepts();
+      TestBed.resetTestingModule();
+
+      expect(lastSocket().close).toHaveBeenCalledOnce();
+
+      time.advance(30000);
+
+      expect(createSocket).toHaveBeenCalledOnce();
+    });
+  });
 });

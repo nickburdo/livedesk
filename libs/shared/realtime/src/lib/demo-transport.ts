@@ -1,4 +1,4 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { ClientCommand, ConnectionState, ServerEvent } from '@livedesk/models';
 import { SocketTransport } from './socket-transport';
 import { Subject } from 'rxjs';
@@ -24,6 +24,11 @@ export class DemoTransport extends SocketTransport {
   private unsubscribe: (() => void) | null = null;
   readonly events$ = this.incoming.asObservable();
   readonly state = this.connectionState.asReadonly();
+
+  constructor() {
+    super();
+    inject(DestroyRef).onDestroy(() => this.disconnect());
+  }
 
   override connect(): void {
     if (this.connectionState() === 'connected') return;

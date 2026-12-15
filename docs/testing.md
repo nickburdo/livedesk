@@ -391,6 +391,25 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
   - Связь снова обрывается, проходит 500 мс (`connectionDrops()`, `time.advance(500)`).
   - Проверить: пауза снова 500 мс, а не 1000, то есть подключений три (`expect(createSocket).toHaveBeenCalledTimes(3)`).
 
+#### Шаг 5.9. Доработка после код-ревью
+
+- [x] **`a failed socket creation counts as a drop`**
+  - Фабрика бросит исключение при первом вызове (`createSocket.mockImplementationOnce(() => { throw new Error('bad url'); })`).
+  - Шпион на `console.error`, чтобы ошибка не печаталась (`const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)`).
+  - Транспорт подключается (`transport.connect()`).
+  - Проверить: идёт попытка подключиться (`transport.state()` — `reconnecting`).
+  - Проверить: ошибка записана в лог (`error` вызван один раз).
+  - Проходит 500 мс (`time.advance(500)`).
+  - Проверить: создано новое подключение (`createSocket` вызван два раза).
+  - Сервер принимает (`serverAccepts()`).
+  - Проверить: соединение открыто (`transport.state()` — `connected`).
+- [x] **`destroying the injector closes the socket`**
+  - Транспорт подключается, сервер принимает (`transport.connect()`, `serverAccepts()`).
+  - Angular уничтожает injector (`TestBed.resetTestingModule()`).
+  - Проверить: подключение закрыто (`lastSocket().close` вызван один раз).
+  - Проходит 30 000 мс (`time.advance(30_000)`).
+  - Проверить: новых попыток нет (`createSocket` вызван один раз).
+
 ### Шаг 5.7. Демо-транспорт — `lib/demo-transport.spec.ts`
 
 **Подготовка.**
@@ -475,6 +494,14 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
   - Проходит 10 000 мс: работай движок, за это время появился бы первый тикет, на 5500 мс (`time.advance(10_000)`).
   - Транспорт подключается снова, отправляется команда, проходит 100 мс (`transport.connect()`, `transport.send(SNAPSHOT_REQUEST)`, `time.advance(100)`).
   - Проверить: в снапшоте нет тикетов (`expect(received[0]).toMatchObject({ event: 'snapshot', data: { tickets: [] } })`).
+
+#### Шаг 5.9. Доработка после код-ревью
+
+- [x] **`destroying the injector stops the engine`**
+  - Транспорт подключается (`transport.connect()`).
+  - Angular уничтожает injector (`TestBed.resetTestingModule()`).
+  - Проходит 10 000 мс: работай движок, за это время появился бы первый тикет, на 5500 мс (`time.advance(10_000)`).
+  - Проверить: событий нет (`received` пуст).
 
 ### Шаг 5.8. Выбор транспорта — `lib/provide-realtime.spec.ts`
 

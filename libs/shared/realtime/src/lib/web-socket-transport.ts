@@ -1,4 +1,4 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import {
   ClientCommand,
   ConnectionState,
@@ -27,6 +27,11 @@ export class WebSocketTransport extends SocketTransport {
   private readonly ports = inject(ENGINE_PORTS);
   private attempt = 0;
   private retryTimer: TimerId | null = null;
+
+  constructor() {
+    super();
+    inject(DestroyRef).onDestroy(() => this.disconnect());
+  }
 
   override connect(): void {
     if (this.connectionState() !== 'offline') return;
@@ -63,7 +68,14 @@ export class WebSocketTransport extends SocketTransport {
   }
 
   private open(): void {
-    this.socket = this.createSocket(this.url);
+    try {
+      this.socket = this.createSocket(this.url);
+    } catch (error) {
+      console.error('WebSocket creation failed', error);
+      this.handleClose();
+      return;
+    }
+
     this.socket.onopen = () => this.handleOpen();
     this.socket.onmessage = (message) => this.handleMessage(message.data);
     this.socket.onclose = () => this.handleClose();

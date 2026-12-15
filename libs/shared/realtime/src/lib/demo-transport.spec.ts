@@ -138,4 +138,13 @@ describe('DemoTransport', () => {
       data: { tickets: [] },
     });
   });
+
+  it('destroying the injector stops the engine', () => {
+    const { transport, time, received } = prepare();
+    transport.connect();
+    TestBed.resetTestingModule();
+    time.advance(10000);
+
+    expect(received).toHaveLength(0);
+  });
 });
