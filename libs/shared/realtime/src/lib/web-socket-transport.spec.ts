@@ -180,4 +180,114 @@ describe('WebSocketTransport', () => {
       expect(transport.state()).toBe('offline');
     });
   });
+
+  suite('Reconnecting', () => {
+    it('a drop starts reconnecting after a pause', () => {
+      const { transport, serverAccepts, connectionDrops, time, createSocket } =
+        prepare();
+      transport.connect();
+      serverAccepts();
+      connectionDrops();
+
+      expect(transport.state()).toBe('reconnecting');
+
+      time.advance(499);
+
+      expect(createSocket).toHaveBeenCalledOnce();
+
+      time.advance(1);
+
+      expect(createSocket).toHaveBeenCalledTimes(2);
+    });
+
+    it('pauses grow while attempts fail', () => {
+      const { transport, serverAccepts, connectionDrops, time, createSocket } =
+        prepare();
+      transport.connect();
+      serverAccepts();
+      connectionDrops();
+      time.advance(500);
+      connectionDrops();
+      time.advance(999);
+
+      expect(createSocket).toHaveBeenCalledTimes(2);
+
+      time.advance(1);
+      connectionDrops();
+
+      expect(createSocket).toHaveBeenCalledTimes(3);
+
+      time.advance(1999);
+
+      expect(createSocket).toHaveBeenCalledTimes(3);
+
+      time.advance(1);
+
+      expect(createSocket).toHaveBeenCalledTimes(4);
+    });
+
+    it('a successful reconnect resets the pauses', () => {
+      const { transport, serverAccepts, connectionDrops, time, createSocket } =
+        prepare();
+      transport.connect();
+      serverAccepts();
+      connectionDrops();
+      time.advance(500);
+      connectionDrops();
+      time.advance(1000);
+      serverAccepts();
+
+      expect(transport.state()).toBe('connected');
+
+      connectionDrops();
+      time.advance(500);
+
+      expect(createSocket).toHaveBeenCalledTimes(4);
+    });
+
+    it('a failed first attempt also retries', () => {
+      const { transport, connectionDrops, time, createSocket } = prepare();
+      transport.connect();
+      connectionDrops();
+      time.advance(500);
+
+      expect(createSocket).toHaveBeenCalledTimes(2);
+    });
+
+    it('disconnect stops reconnecting', () => {
+      const { transport, serverAccepts, connectionDrops, time, createSocket } =
+        prepare();
+      transport.connect();
+      serverAccepts();
+      connectionDrops();
+      transport.disconnect();
+      time.advance(30000);
+
+      expect(createSocket).toHaveBeenCalledOnce();
+      expect(transport.state()).toBe('offline');
+    });
+
+    it('disconnect does not count as a drop', () => {
+      const { transport, serverAccepts, time, createSocket } = prepare();
+      transport.connect();
+      serverAccepts();
+      transport.disconnect();
+      time.advance(30000);
+
+      expect(createSocket).toHaveBeenCalledOnce();
+      expect(transport.state()).toBe('offline');
+    });
+
+    it('disconnect resets the pauses', () => {
+      const { transport, connectionDrops, time, createSocket } = prepare();
+      transport.connect();
+      connectionDrops();
+      transport.disconnect();
+      transport.connect();
+      connectionDrops();
+      time.advance(500);
+
+      expect(createSocket).toHaveBeenCalledTimes(3);
+    });
+  });
 });

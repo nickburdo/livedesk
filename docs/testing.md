@@ -342,7 +342,7 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
 
 С `FakeRandom([0.5])` паузы такие: первая попытка — 500 мс, вторая — 1000 мс, третья — 2000 мс.
 
-- [ ] **`a drop starts reconnecting after a pause`**
+- [x] **`a drop starts reconnecting after a pause`**
   - Транспорт подключается, сервер принимает (`transport.connect()`, `serverAccepts()`).
   - Подключение обрывается (`connectionDrops()`).
   - Проверить: идёт попытка подключиться (`transport.state()` — `reconnecting`).
@@ -350,7 +350,7 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
   - Проверить: новое подключение ещё не создано (`createSocket` вызван один раз).
   - Проходит ещё 1 мс (`time.advance(1)`).
   - Проверить: создано новое подключение (`createSocket` вызван два раза).
-- [ ] **`pauses grow while attempts fail`**
+- [x] **`pauses grow while attempts fail`**
   - Транспорт подключается, сервер принимает, подключение обрывается (`transport.connect()`, `serverAccepts()`, `connectionDrops()`).
   - Проходит 500 мс, и вторая попытка тоже не удаётся (`time.advance(500)`, `connectionDrops()`).
   - Проходит 999 мс (`time.advance(999)`).
@@ -361,7 +361,7 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
   - Проверить: четвёртой попытки ещё нет (`createSocket` вызван три раза).
   - Проходит ещё 1 мс (`time.advance(1)`).
   - Проверить: четвёртая попытка была (`createSocket` вызван четыре раза).
-- [ ] **`a successful reconnect resets the pauses`**
+- [x] **`a successful reconnect resets the pauses`**
   - Транспорт подключается, сервер принимает, подключение обрывается (`transport.connect()`, `serverAccepts()`, `connectionDrops()`).
   - Проходит 500 мс, вторая попытка не удаётся (`time.advance(500)`, `connectionDrops()`).
   - Проходит 1000 мс, третья попытка удаётся (`time.advance(1000)`, `serverAccepts()`).
@@ -369,22 +369,27 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
   - Подключение снова обрывается (`connectionDrops()`).
   - Проходит 500 мс (`time.advance(500)`).
   - Проверить: новая попытка через 500 мс, а не через 2000 мс (`createSocket` вызван четыре раза).
-- [ ] **`a failed first attempt also retries`**
+- [x] **`a failed first attempt also retries`**
   - Транспорт подключается, но первая попытка не удаётся (`transport.connect()`, `connectionDrops()`).
   - Проходит 500 мс (`time.advance(500)`).
   - Проверить: создано новое подключение (`createSocket` вызван два раза).
-- [ ] **`disconnect stops reconnecting`**
+- [x] **`disconnect stops reconnecting`**
   - Транспорт подключается, сервер принимает, подключение обрывается (`transport.connect()`, `serverAccepts()`, `connectionDrops()`).
   - Транспорт отключается во время паузы (`transport.disconnect()`).
   - Проходит 30 000 мс (`time.advance(30_000)`).
   - Проверить: новых попыток нет (`createSocket` вызван один раз).
   - Проверить: состояние `offline` (`transport.state()`).
-- [ ] **`disconnect does not count as a drop`**
+- [x] **`disconnect does not count as a drop`**
   - Транспорт подключается, сервер принимает (`transport.connect()`, `serverAccepts()`).
   - Транспорт отключается (`transport.disconnect()`; поддельный `close` сам вызывает `onclose`, как браузер).
   - Проходит 30 000 мс (`time.advance(30_000)`).
   - Проверить: новых попыток нет (`createSocket` вызван один раз).
   - Проверить: состояние `offline` (`transport.state()`).
+- [x] **`disconnect resets the pauses`**
+  - Транспорт подключается, и связь сразу обрывается: пауза 500 мс, счётчик попыток становится 1 (`transport.connect()`, `connectionDrops()`).
+  - Транспорт отключается и подключается заново (`transport.disconnect()`, `transport.connect()`).
+  - Связь снова обрывается, проходит 500 мс (`connectionDrops()`, `time.advance(500)`).
+  - Проверить: пауза снова 500 мс, а не 1000, то есть подключений три (`expect(createSocket).toHaveBeenCalledTimes(3)`).
 
 ### Шаг 5.7. Демо-транспорт — `lib/demo-transport.spec.ts`
 

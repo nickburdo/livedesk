@@ -5,9 +5,15 @@ import {
   parseServerEvent,
   ServerEvent,
 } from '@livedesk/models';
-import { REALTIME_URL, WEB_SOCKET_FACTORY } from './realtime-tokens';
+import {
+  ENGINE_PORTS,
+  REALTIME_URL,
+  WEB_SOCKET_FACTORY,
+} from './realtime-tokens';
 import { SocketTransport } from './socket-transport';
 import { Subject } from 'rxjs';
+import { TimerId } from '@livedesk/desk-engine';
+import { reconnectDelay } from './reconnect-delay';
 
 @Injectable()
 export class WebSocketTransport extends SocketTransport {
@@ -18,6 +24,9 @@ export class WebSocketTransport extends SocketTransport {
   private socket: WebSocket | null = null;
   readonly events$ = this.incoming.asObservable();
   readonly state = this.connectionState.asReadonly();
+  private readonly ports = inject(ENGINE_PORTS);
+  private attempt = 0;
+  private retryTimer: TimerId | null = null;
 
   override connect(): void {
     if (this.connectionState() !== 'offline') return;
@@ -29,6 +38,14 @@ export class WebSocketTransport extends SocketTransport {
     if (this.connectionState() === 'offline') return;
 
     this.connectionState.set('offline');
+
+    if (this.retryTimer) {
+      this.ports.scheduler.cancel(this.retryTimer);
+      this.retryTimer = null;
+    }
+
+    this.attempt = 0;
+
     if (this.socket) {
       this.socket.onclose = null;
       this.socket.close();
@@ -53,6 +70,7 @@ export class WebSocketTransport extends SocketTransport {
   }
 
   private handleOpen() {
+    this.attempt = 0;
     this.connectionState.set('connected');
   }
 
@@ -81,6 +99,18 @@ export class WebSocketTransport extends SocketTransport {
 
   private handleClose() {
     this.socket = null;
-    this.connectionState.set('offline');
+    this.connectionState.set('reconnecting');
+    this.scheduleRetry();
+  }
+
+  private scheduleRetry(): void {
+    const delay = reconnectDelay(this.attempt, this.ports.random);
+    this.attempt += 1;
+    this.retryTimer = this.ports.scheduler.schedule(() => this.retry(), delay);
+  }
+
+  private retry(): void {
+    this.retryTimer = null;
+    this.open();
   }
 }
