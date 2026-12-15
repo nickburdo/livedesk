@@ -393,31 +393,56 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
 
 ### Шаг 5.7. Демо-транспорт — `lib/demo-transport.spec.ts`
 
-**Подготовка** — функция `prepare(randoms: number[] = [0.5])`, вызывается в начале каждого теста. Возвращает `{ transport, time, received }`:
-- `time` — `new FakeTime()`.
-- Провайдеры: `TestBed.configureTestingModule({ providers: [DemoTransport, { provide: ENGINE_PORTS, useValue: { clock: time, random: new FakeRandom(randoms), scheduler: time } }] })`.
-- `transport` — `TestBed.inject(DemoTransport)`.
-- `received` — массив событий из `transport.events$` (подписка в `prepare`).
+**Подготовка.**
 
-Вне `prepare()`:
-- Константа команды: `const SNAPSHOT_REQUEST: ClientCommand = { event: 'snapshot.request', data: null }`.
-- Шпион `warn` на `console.warn`, как в 5.5–5.6.
+**Идея.** Демо-транспорт сам создаёт внутри себя настоящий движок, поэтому подделывать нужно только время и случайные числа. Тест передаёт их через `ENGINE_PORTS`: часы `FakeTime` двигаются только по `time.advance(...)`, а `FakeRandom` выдаёт заданные числа. Так тест точно знает, когда придёт каждое событие.
 
-С `FakeRandom([0.5])` задержка события — 100 мс. При `connect()` движок берёт одно случайное число на интервал первого тикета; с 0.5 первый тикет появится через 5500 мс, так что в тестах ниже 1000 мс его нет.
+С `FakeRandom([0.5])` каждое событие задерживается на 100 мс (50 + 0.5 × 100). При `connect()` движок берёт одно случайное число на интервал первого тикета. При 0.5 первый тикет появится через 5500 мс, поэтому в тестах ниже, где проходит меньше 1000 мс, его нет.
 
-- [ ] **`starts offline`**
+- Константа команды (`const SNAPSHOT_REQUEST: ClientCommand = { event: 'snapshot.request', data: null }`).
+- Шпион (`let warn: MockInstance`), как в 5.5–5.6:
+  - в `beforeEach`: `warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)`
+  - в `afterEach`: `vi.restoreAllMocks()`
+
+- **Функция `prepare(randoms: number[] = [0.5])`**, вызывается в начале каждого теста.
+1. Часы (`const time = new FakeTime()`).
+2. Провайдеры в `TestBed`: транспорт и токен `ENGINE_PORTS` с поддельными часами и случайными числами. Остальные токены демо-транспорту не нужны.
+```ts
+TestBed.configureTestingModule({
+  providers: [
+    DemoTransport,
+    {
+      provide: ENGINE_PORTS,
+      useValue: {
+        clock: time,
+        random: new FakeRandom(randoms),
+        scheduler: time,
+      },
+    },
+  ],
+});
+```
+3. Транспорт (`const transport = TestBed.inject(DemoTransport)`).
+4. Входящие события по подписке на `transport.events$` складываются в массив `received`:
+```ts
+const received: ServerEvent[] = [];
+transport.events$.subscribe((event: ServerEvent) => received.push(event));
+```
+5. Возвращает `{ transport, time, received }`.
+
+- [x] **`starts offline`**
   - Проверить: состояние `offline` (`transport.state()`).
-- [ ] **`connect becomes connected`**
+- [x] **`connect becomes connected`**
   - Транспорт подключается (`transport.connect()`).
   - Проверить: соединение открыто (`transport.state()` — `connected`).
-- [ ] **`an event arrives after the delay`**
+- [x] **`an event arrives after the delay`**
   - Транспорт подключается (`transport.connect()`).
   - Отправляется команда (`transport.send(SNAPSHOT_REQUEST)`).
   - Проходит 99 мс (`time.advance(99)`).
   - Проверить: событие ещё не пришло (`received` пуст).
   - Проходит ещё 1 мс (`time.advance(1)`).
   - Проверить: пришёл снапшот (`received` — одно событие, `event` — `snapshot`).
-- [ ] **`a later event never overtakes an earlier one`** (`prepare([0.1, 0.9])`)
+- [x] **`a later event never overtakes an earlier one`** (`prepare([0.1, 0.9])`)
   - (Числа идут по кругу: 0.1 — интервал первого тикета, 0.9 — задержка первого события, 140 мс; 0.1 — задержка второго, 60 мс.)
   - Транспорт подключается (`transport.connect()`).
   - Отправляются две команды подряд (`transport.send(SNAPSHOT_REQUEST)` два раза).
@@ -425,22 +450,31 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
   - Проверить: не пришло ни одного события (`received` пуст; второе не обогнало первое на 60 мс).
   - Проходит ещё 1 мс (`time.advance(1)`).
   - Проверить: пришли оба события (`received` — два события).
-- [ ] **`connect does nothing when already connected`**
+- [x] **`connect does nothing when already connected`**
   - Транспорт подключается два раза подряд (`transport.connect()`, `transport.connect()`).
   - Отправляется команда (`transport.send(SNAPSHOT_REQUEST)`).
   - Проходит 100 мс (`time.advance(100)`).
   - Проверить: событие пришло один раз, а не два (`received` — одно событие).
-- [ ] **`disconnect drops undelivered events and goes offline`**
+- [x] **`disconnect drops undelivered events and goes offline`**
   - Транспорт подключается, отправляется команда (`transport.connect()`, `transport.send(SNAPSHOT_REQUEST)`).
   - Транспорт отключается до доставки (`transport.disconnect()`).
   - Проходит 1000 мс (`time.advance(1000)`).
   - Проверить: событие не пришло (`received` пуст).
   - Проверить: состояние `offline` (`transport.state()`).
-- [ ] **`send without a connection is dropped with a warning`**
+- [x] **`send without a connection is dropped with a warning`**
   - Команда отправляется до подключения (`transport.send(SNAPSHOT_REQUEST)`).
   - Проходит 1000 мс (`time.advance(1000)`).
   - Проверить: событий нет (`received` пуст).
   - Проверить: одно предупреждение (`warn` вызван один раз).
+- [x] **`a reconnect does not duplicate events`**
+  - Транспорт подключается, отключается и подключается снова (`transport.connect()`, `transport.disconnect()`, `transport.connect()`).
+  - Отправляется команда, проходит 100 мс (`transport.send(SNAPSHOT_REQUEST)`, `time.advance(100)`).
+  - Проверить: событие пришло один раз (`received` — одно событие).
+- [x] **`disconnect stops the engine`**
+  - Транспорт подключается и отключается (`transport.connect()`, `transport.disconnect()`).
+  - Проходит 10 000 мс: работай движок, за это время появился бы первый тикет, на 5500 мс (`time.advance(10_000)`).
+  - Транспорт подключается снова, отправляется команда, проходит 100 мс (`transport.connect()`, `transport.send(SNAPSHOT_REQUEST)`, `time.advance(100)`).
+  - Проверить: в снапшоте нет тикетов (`expect(received[0]).toMatchObject({ event: 'snapshot', data: { tickets: [] } })`).
 
 ### Шаг 5.8. Выбор транспорта — `lib/provide-realtime.spec.ts`
 
