@@ -478,10 +478,19 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
 
 ### Шаг 5.8. Выбор транспорта — `lib/provide-realtime.spec.ts`
 
-- [ ] **`demo mode provides the demo transport`**
-  - Подключаются провайдеры демо-режима (`TestBed.configureTestingModule({ providers: [provideRealtime({ mode: 'demo' })] })`).
-  - Проверить: транспорт — демо (`TestBed.inject(SocketTransport)` — `toBeInstanceOf(DemoTransport)`).
-- [ ] **`server mode provides the WebSocket transport and the url`**
-  - Подключаются провайдеры режима сервера (`TestBed.configureTestingModule({ providers: [provideRealtime({ mode: 'server', url: 'ws://test/ws' })] })`).
-  - Проверить: транспорт — WebSocket (`TestBed.inject(SocketTransport)` — `toBeInstanceOf(WebSocketTransport)`).
-  - Проверить: адрес передан (`TestBed.inject(REALTIME_URL)` — `'ws://test/ws'`).
+**Подготовка.**
+
+**Идея.** `provideRealtime` только возвращает провайдеры, сама она ничего не создаёт. Тест подключает эти провайдеры в `TestBed` и просит у него `SocketTransport`. Так видно, какой класс Angular поставил под этот токен. Транспорт при этом не подключается: `connect()` никто не вызывает, поэтому движок и сокет не запускаются. Подменять время, случайные числа и сокет не нужно: для `ENGINE_PORTS` и `WEB_SOCKET_FACTORY` хватает значений по умолчанию.
+
+- **Функция `prepare(config: RealtimeConfig)`**, вызывается в начале каждого теста.
+1. Провайдеры в `TestBed` — то, что вернула `provideRealtime` (`TestBed.configureTestingModule({ providers: [provideRealtime(config)] })`).
+2. Транспорт, который Angular поставил под токен (`const transport = TestBed.inject(SocketTransport)`).
+3. Возвращает `{ transport }`.
+
+- [x] **`demo mode provides the demo transport`**
+  - Подключаются провайдеры демо-режима (`prepare({ mode: 'demo' })`).
+  - Проверить: транспорт — демо (`expect(transport).toBeInstanceOf(DemoTransport)`).
+- [x] **`server mode provides the WebSocket transport and the url`**
+  - Подключаются провайдеры режима сервера (`prepare({ mode: 'server', url: 'ws://test/ws' })`).
+  - Проверить: транспорт — WebSocket (`expect(transport).toBeInstanceOf(WebSocketTransport)`).
+  - Проверить: адрес передан (`expect(TestBed.inject(REALTIME_URL)).toBe('ws://test/ws')`).
