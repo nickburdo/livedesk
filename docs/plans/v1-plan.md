@@ -83,6 +83,8 @@
 | P21 | Один оператор может быть открыт в нескольких сессиях (вкладках). Он остаётся реальным, пока жива хотя бы одна его сессия; грейс-период P10 начинается, когда закрыта последняя. | Перезагрузка вкладки и две вкладки не требуют особой логики. |
 | P22 | Состояния WebSocket-транспорта: `offline` — не подключён и не пытается (до `connect()` и после `disconnect()`); `reconnecting` — идёт попытка подключиться, первая после `connect()` или повторная после обрыва; `connected` — соединение открыто. Повторные попытки бесконечные. Время, случайность, таймеры и само WebSocket-подключение транспорт получает через DI: порты движка (`ENGINE_PORTS`) и фабрику подключения (`WEB_SOCKET_FACTORY`). | Состояния не были определены; лимита попыток в P14 нет. Тесты транспорта управляют временем так же, как тесты движка. |
 | P23 | Демо-транспорт задерживает только события, не команды; задержка случайная (P16), но событие не приходит раньше предыдущего. Состояние демо-транспорта — `offline` до `connect()` и после `disconnect()`, между ними всегда `connected`. Команда, отправленная без соединения, в обоих транспортах отбрасывается с `console.warn` (уточнение P15). | Случайная задержка без этого переставляла бы события (`ticket.assigned` раньше `ticket.created`), а настоящий WebSocket порядок сохраняет. Предупреждение в консоли показывает, если кнопка по ошибке осталась активной. |
+| P24 | Store очереди хранит копию состояния соединения (экшен `[Connection] State Changed`), признак «снапшот получен» (снимается, когда соединение не `connected`, ставится снапшотом) и последний отказ сервера (стирается экшеном `[Notification] Rejection Dismissed`). Время ожидания и просрочку считают обычные функции с параметром «сейчас», а не selectors. Счётчик закрытых считает закрытые тикеты в store, поэтому не растёт дальше 200 (P13). | Экраны берут все данные из store, смены соединения и отказы видны в Redux DevTools. Selector с «сейчас» создавался бы заново каждую секунду. Отдельный счётчик потребовал бы менять контракт сервера. |
+| P25 | Store очереди получает роль юзера через токен DI `CURRENT_ROLE` (`Signal<SessionRole \| null>`), который подставляет приложение из сервиса сессии (P18). Effect отправляет `session.identify` при каждом переходе в `connected` и при выборе или смене роли, если соединение есть; `snapshot.request` — при каждом переходе в `connected`, даже без роли. | `libs/queue` не может импортировать `apps/web`, а хранить роль в двух местах незачем. Экрану входа нужен список операторов из снапшота ещё до выбора роли. |
 
 ---
 
@@ -1036,30 +1038,592 @@ constructor() {
 
 ### Этап 6. Store очереди (`libs/queue`)
 
-> **Черновик в старом стиле.** Перед началом этапа переписывается по образцу этапа 3: структура шага, файлы, ссылки, чеклисты тестов.
+Store — копия состояния сервера в браузере и место, где действия пользователя превращаются в команды. Папка — `libs/queue/src`.
 
-Как это работает: `docs/how-it-works.md`, раздел 6.
+**Ссылки.** Если часть упоминается раньше, чем описана, рядом стоит «см. ниже «раздел»». Код прошлых этапов указан номером шага и файлом.
 
-- **6.1** Структура состояния: entity-коллекции тикетов и операторов, режим назначения, признак «снапшот получен».
-  → Тип состояния и начальное состояние.
-- **6.2** Группы экшенов по источникам: `[Socket]` (по одному на каждое событие сервера), `[Connection]` (смена состояния соединения), `[Queue Page]` (назначить, переключить режим), `[Operator Panel]` (закрыть свой тикет, сменить свой статус), `[Session]` (вход и выход).
-  → Экшены экспортируются; названия следуют CLAUDE.md.
-- **6.3** Reducer для `[Socket]`-экшенов: снапшот полностью заменяет состояние (P6), остальные события точечно обновляют сущности. Даты внутри не генерируются.
-  → Тесты на каждый экшен.
-- **6.4** Selectors: ожидающие тикеты в порядке приоритета и времени ожидания (D7), тикеты в работе, операторы со своими текущими тикетами, число свободных операторов, число закрытых, режим назначения, признак синхронизации.
-  → Тесты на каждый selector.
-- **6.5** Selector-фабрики, зависящие от параметров: тикет текущего оператора (по id); просроченность тикета относительно переданного «сейчас» (P19).
-  → Тесты.
-- **6.6** Effect: события транспорта → `[Socket]`-экшены.
-  → Тест с подменённым транспортом.
-- **6.7** Effect: состояние соединения → `[Connection]`-экшен; при переходе в `connected` — отправка `session.identify` и `snapshot.request` (P17).
-  → Тесты: команды уходят при первом подключении и после переподключения, но не при других переходах.
-- **6.8** Effects: экшены `[Queue Page]` и `[Operator Panel]` → команды транспорта.
-  → Тесты на каждую команду.
-- **6.9** Effect: `command.rejected` → пользователю показывается сообщение об отказе (механизм показа определяется в 7.x).
-  → Тест.
-- **6.10** Provider-функция, подключающая feature-state и effects очереди.
-  → Экспортируется из публичного API.
+---
+
+#### 6.1. Подготовка библиотеки и состояние.
+
+Файлы — `lib/queue-state.ts`, `index.ts`, `package.json`.
+
+**Описание:** `docs/how-it-works.md`, раздел 6, «Что хранит»; P13, P24.
+
+**Удалить заготовку Nx:** папку `lib/queue/` (`queue.ts`, `queue.html`, `queue.scss`, `queue.spec.ts`).
+
+**Тип `Rejection`** — отказ сервера, то же, что `data` у события `command.rejected` (`ServerEvent` — шаг 2.7, `@livedesk/models`).
+
+```ts
+export type Rejection = Extract<ServerEvent, { event: 'command.rejected' }>['data'];
+```
+
+**Интерфейс `QueueState`** — состояние store очереди (`EntityState` из `@ngrx/entity`).
+
+```ts
+export interface QueueState {
+  readonly tickets: EntityState<Ticket>;
+  readonly operators: EntityState<Operator>;
+  readonly assignmentMode: AssignmentMode;
+  readonly connectionState: ConnectionState;
+  readonly synced: boolean;
+  readonly lastRejection: Rejection | null;
+}
+```
+
+- `tickets`, `operators` — entity-коллекции: словарь по id и список id
+- `synced` — признак «снапшот получен»
+- `lastRejection` — последний отказ сервера, `null` — отказа нет
+
+**Константы адаптеров** — `createEntityAdapter` из `@ngrx/entity`. Адаптер знает, как добавлять, заменять и удалять сущности в entity-коллекции.
+
+```ts
+export const ticketsAdapter = createEntityAdapter<Ticket>();
+export const operatorsAdapter = createEntityAdapter<Operator>();
+```
+
+**Константа `initialQueueState`** — состояние до первого снапшота.
+
+```ts
+export const initialQueueState: QueueState = {
+  tickets: ticketsAdapter.getInitialState(),
+  operators: operatorsAdapter.getInitialState(),
+  assignmentMode: 'auto',
+  connectionState: 'offline',
+  synced: false,
+  lastRejection: null,
+};
+```
+
+`'auto'` — режим по умолчанию (D5); до снапшота экран его всё равно не показывает.
+
+**Обновление `index.ts`** — заменить экспорт заготовки:
+```ts
+export type { QueueState, Rejection } from './lib/queue-state';
+```
+
+Адаптеры и начальное состояние наружу не экспортируются: это внутренности store.
+
+**Обновление `package.json`** — в `peerDependencies` добавить:
+```json
+"@livedesk/models": "0.0.1",
+"@ngrx/entity": "^22.0.0"
+```
+
+**Тесты:** нет (типы и константы). Коммит — вместе с 6.2 и 6.3: до первого спека `nx test queue` падает с «No tests found».
+
+**Выполнено 2026-12-15.**
+
+---
+
+#### 6.2. Экшены.
+
+Файлы — `lib/queue-actions.ts`, `index.ts`, `package.json`.
+
+**Описание:** `docs/how-it-works.md`, раздел 6, «Как событие попадает на экран» и «Как действие пользователя становится командой»; CLAUDE.md, «Queue — classic NgRx Store».
+
+Группы создаются через `createActionGroup` (`props`, `emptyProps` — из `@ngrx/store`). Ключ события в группе — название экшена; NgRx делает из него функцию в camelCase и тип `[Источник] Название`, например `SocketActions.ticketCreated` с типом `[Socket] Ticket Created`.
+
+**Тип `SettableOperatorStatus`** — статусы, которые оператор выбирает сам (D6).
+
+```ts
+export type SettableOperatorStatus = Exclude<OperatorStatus, 'busy'>;
+```
+
+**Константа `SocketActions`** — по экшену на каждое событие сервера.
+
+```ts
+export const SocketActions = createActionGroup({
+  source: 'Socket',
+  events: {
+    'Snapshot Received': props<{ snapshot: Snapshot }>(),
+    'Ticket Created': props<{ ticket: Ticket }>(),
+    'Ticket Assigned': props<{ ticket: Ticket }>(),
+    'Ticket Requeued': props<{ ticket: Ticket }>(),
+    'Ticket Closed': props<{ ticket: Ticket }>(),
+    'Operator Status Changed': props<{ operator: Operator }>(),
+    'Assignment Mode Changed': props<{ mode: AssignmentMode }>(),
+    'Command Rejected': props<{ rejection: Rejection }>(),
+  },
+});
+```
+
+`Rejection` — см. выше «6.1».
+
+**Константа `ConnectionActions`** — смена состояния соединения.
+
+```ts
+export const ConnectionActions = createActionGroup({
+  source: 'Connection',
+  events: {
+    'State Changed': props<{ state: ConnectionState }>(),
+  },
+});
+```
+
+**Константа `QueuePageActions`** — действия супервайзера на экране очереди.
+
+```ts
+export const QueuePageActions = createActionGroup({
+  source: 'Queue Page',
+  events: {
+    'Assign Ticket': props<{ ticketId: string; operatorId: string }>(),
+    'Set Assignment Mode': props<{ mode: AssignmentMode }>(),
+  },
+});
+```
+
+**Константа `OperatorPanelActions`** — действия оператора со своим тикетом и статусом.
+
+```ts
+export const OperatorPanelActions = createActionGroup({
+  source: 'Operator Panel',
+  events: {
+    'Close Ticket': props<{ ticketId: string }>(),
+    'Set Status': props<{ status: SettableOperatorStatus }>(),
+  },
+});
+```
+
+**Константа `NotificationActions`** — юзер закрыл сообщение об отказе.
+
+```ts
+export const NotificationActions = createActionGroup({
+  source: 'Notification',
+  events: {
+    'Rejection Dismissed': emptyProps(),
+  },
+});
+```
+
+**Обновление `index.ts`:**
+```ts
+export * from './lib/queue-actions';
+```
+
+**Обновление `package.json`** — в `peerDependencies` добавить:
+```json
+"@ngrx/store": "^22.0.0"
+```
+
+**Тесты:** нет (экшены без логики; проверяются тестами reducer и effects). Коммит — вместе с 6.3.
+
+**Выполнено 2026-12-15.**
+
+---
+
+#### 6.3. Reducer: события сервера.
+
+Файлы — `lib/queue-feature.ts`, `index.ts`; для тестов — `lib/testing/queue-fixtures.ts`.
+
+**Описание:** `docs/how-it-works.md`, раздел 6, «Как событие попадает на экран» и «Что хранит»; P6, P13.
+
+**Константа `CLOSED_TICKETS_LIMIT`** — вне функций: сколько закрытых тикетов хранит store (P13; в движке то же число — `closedTicketsLimit`, шаг 3.2, `engine-config.ts`; импортировать его нельзя: store не зависит от движка, P20).
+
+```ts
+const CLOSED_TICKETS_LIMIT = 200;
+```
+
+**Функция `keepLastClosed`** — вне `createFeature`: оставляет не больше 200 последних закрытых тикетов.
+
+```ts
+function keepLastClosed(tickets: EntityState<Ticket>): EntityState<Ticket>
+```
+
+- берёт закрытые тикеты: все тикеты списком (`ticketsAdapter.getSelectors().selectAll(tickets)`), из них — со статусом `closed`
+- если их не больше `CLOSED_TICKETS_LIMIT`, возвращает `tickets` как есть
+- сортирует закрытые по `closedAt`, от старых к новым (`closedAt ?? 0`)
+- берёт id лишних, самых старых: первые `<число закрытых> - CLOSED_TICKETS_LIMIT`
+- возвращает `ticketsAdapter.removeMany(<id лишних>, tickets)`
+
+**Константа `queueFeature`** — `createFeature` и `createReducer`, `on` из `@ngrx/store`. `createFeature` собирает в одном месте reducer и selectors.
+
+```ts
+export const queueFeature = createFeature({
+  name: 'queue',
+  reducer: createReducer(
+    initialQueueState,
+    on(...),
+  ),
+});
+```
+
+`name: 'queue'` — ключ состояния очереди в корневом состоянии store. Для каждого поля `QueueState` `createFeature` сам создаёт selector: `selectTickets`, `selectOperators`, `selectAssignmentMode`, `selectConnectionState`, `selectSynced`, `selectLastRejection`.
+
+Обработчики `on` — по одному на экшен `SocketActions` (см. выше «6.2»). Каждый возвращает новое состояние `{ ...state, <изменённые поля> }`:
+- `snapshotReceived` — заменяет всё, что пришло с сервера (P6):
+  - `tickets`: `ticketsAdapter.setAll([...snapshot.tickets], state.tickets)`
+  - `operators`: `operatorsAdapter.setAll([...snapshot.operators], state.operators)`
+  - `assignmentMode`: `snapshot.assignmentMode`
+  - `synced`: `true`
+
+  `[...]` нужен потому, что в снапшоте массивы `readonly`, а `setAll` принимает обычный массив.
+- `ticketCreated`, `ticketAssigned`, `ticketRequeued` — один обработчик на три экшена (`on` принимает несколько экшенов):
+  - `tickets`: `ticketsAdapter.setOne(ticket, state.tickets)` (`setOne` добавляет тикет или заменяет его целиком)
+- `ticketClosed`:
+  - `tickets`: `keepLastClosed(ticketsAdapter.setOne(ticket, state.tickets))`
+- `operatorStatusChanged`:
+  - `operators`: `operatorsAdapter.setOne(operator, state.operators)`
+- `assignmentModeChanged`:
+  - `assignmentMode`: `mode`
+- `commandRejected`:
+  - `lastRejection`: `rejection`
+
+**Файл `testing/queue-fixtures.ts`** — данные для тестов store, в публичный API не попадает.
+
+**Функция `makeTicket`** — тикет с данными по умолчанию; тест задаёт только то, что ему важно.
+
+```ts
+export function makeTicket(overrides: Partial<Ticket> & { id: string }): Ticket
+```
+
+- возвращает `{ customerName: 'Customer', channel: 'chat', priority: 'normal', status: 'waiting', createdAt: 0, assignedOperatorId: null, assignedAt: null, closedAt: null, ...overrides }`
+
+**Функция `makeOperator`**
+
+```ts
+export function makeOperator(overrides: Partial<Operator> & { id: string }): Operator
+```
+
+- возвращает `{ name: 'Operator', status: 'online', currentTicketId: null, idleSince: 0, ...overrides }`
+
+**Функция `makeSnapshot`**
+
+```ts
+export function makeSnapshot(overrides: Partial<Snapshot> = {}): Snapshot
+```
+
+- возвращает `{ tickets: [], operators: [], assignmentMode: 'auto', ...overrides }`
+
+**Обновление `index.ts`:**
+```ts
+export { queueFeature } from './lib/queue-feature';
+```
+
+**Тесты:** по чеклисту `docs/testing.md`, шаг 6.3, файл `lib/queue-feature.reducer.spec.ts`.
+
+**Выполнено 2026-12-15.** Тесты: 8 (9 с двумя строками таблицы).
+
+---
+
+#### 6.4. Reducer: соединение и отказ.
+
+Файл — `lib/queue-feature.ts`.
+
+**Описание:** `docs/how-it-works.md`, раздел 6, «Что хранит» и «Как действие пользователя становится командой»; P24.
+
+**Обновление `queueFeature`** (см. выше «6.3») — новые обработчики `on`:
+- `ConnectionActions.stateChanged`:
+  - `connectionState`: `state`
+  - `synced`: `state === 'connected' && <прежний synced>` — признак снимается, как только соединение не `connected`; ставит его только снапшот
+- `NotificationActions.rejectionDismissed`:
+  - `lastRejection`: `null`
+
+**Тесты:** по чеклисту `docs/testing.md`, шаг 6.4, тот же файл.
+
+---
+
+#### 6.5. Selectors.
+
+Файл — `lib/queue-feature.ts`, `index.ts`.
+
+**Описание:** `docs/how-it-works.md`, раздел 6, «Как событие попадает на экран»; раздел 7, «Экран очереди»; D7, P13, P15.
+
+**Константа `PRIORITY_RANK`** — вне `createFeature`: порядок приоритетов при сортировке, меньше — выше в списке.
+
+```ts
+const PRIORITY_RANK: Readonly<Record<TicketPriority, number>> = {
+  high: 0,
+  normal: 1,
+  low: 2,
+};
+```
+
+**Функция `compareWaiting`** — вне `createFeature`: порядок ожидающих тикетов (D7).
+
+```ts
+function compareWaiting(a: Ticket, b: Ticket): number
+```
+
+- сначала по `PRIORITY_RANK[priority]`: `high` раньше `normal`, `normal` раньше `low`
+- при равном приоритете — по `createdAt`: кто ждёт дольше, тот раньше
+
+**Интерфейс `OperatorWithTicket`** — оператор и его текущий тикет, для панели операторов.
+
+```ts
+export interface OperatorWithTicket {
+  readonly operator: Operator;
+  readonly ticket: Ticket | null;
+}
+```
+
+**Обновление `queueFeature`** (см. выше «6.3») — свойство `extraSelectors`. Это функция: она получает selectors, которые `createFeature` создал сам, и возвращает объект с новыми (`createSelector` из `@ngrx/store`).
+
+```ts
+extraSelectors: ({ selectTickets, selectOperators, selectConnectionState }) => {
+  ...
+  return { ... };
+},
+```
+
+Внутри функции:
+- selectors адаптеров, с новыми именами, чтобы не путать тикеты и операторов:
+  - `const { selectAll: selectAllTickets, selectEntities: selectTicketEntities } = ticketsAdapter.getSelectors(selectTickets)`
+  - `const { selectAll: selectAllOperators, selectEntities: selectOperatorEntities } = operatorsAdapter.getSelectors(selectOperators)`
+- `selectWaitingTickets` — тикеты в статусе `waiting`, отсортированные `compareWaiting`
+- `selectInProgressTickets` — тикеты в статусе `in_progress`, по `assignedAt`: кто раньше назначен, тот раньше
+- `selectOperatorsWithTickets` — для каждого оператора из `selectAllOperators`: `{ operator, ticket }`, где `ticket` — тикет из `selectTicketEntities` по `currentTicketId`, а если `currentTicketId` — `null` или тикета нет, то `null`
+- `selectFreeOperatorCount` — число операторов в статусе `online`
+- `selectClosedCount` — число тикетов в статусе `closed` (не больше 200, P13)
+- `selectIsConnected` — `connectionState === 'connected'`; по нему выключаются кнопки (P15)
+- возвращает объект со всеми selectors выше, включая `selectAllTickets`, `selectTicketEntities`, `selectAllOperators`, `selectOperatorEntities`
+
+**Функция `selectTicketOfOperator`** — после `queueFeature`: selector-фабрика, тикет заданного оператора. Фабрика — функция, которая по параметру создаёт selector (так NgRx советует делать selectors с параметрами).
+
+```ts
+export function selectTicketOfOperator(operatorId: string)
+```
+
+Тип результата не пишется: его выводит TypeScript из `createSelector`.
+
+
+- возвращает `createSelector(queueFeature.selectOperatorEntities, queueFeature.selectTicketEntities, (operators, tickets) => ...)`:
+  - берёт `currentTicketId` оператора `operatorId`
+  - если оператора нет или `currentTicketId` — `null`, возвращает `null`
+  - возвращает тикет по этому id или `null`, если тикета нет
+
+**Обновление `index.ts`** — заменить строку из 6.3:
+```ts
+export { queueFeature, selectTicketOfOperator } from './lib/queue-feature';
+export type { OperatorWithTicket } from './lib/queue-feature';
+```
+
+**Тесты:** по чеклисту `docs/testing.md`, шаг 6.5, файл `lib/queue-feature.selectors.spec.ts`.
+
+---
+
+#### 6.6. Время ожидания и просрочка.
+
+Файлы — `lib/ticket-timing.ts`, `index.ts`.
+
+**Описание:** `docs/how-it-works.md`, раздел 6, «Как событие попадает на экран»; `docs/messages.md`, раздел 2.5; P19, P24.
+
+Это обычные функции, не selectors: «сейчас» меняется каждую секунду, и selector-фабрика с ним создавалась бы заново каждую секунду. Компонент вызывает их в `computed()` вместе с сигналом времени (этап 7).
+
+**Функция `waitingMs`** — сколько тикет ждёт.
+
+```ts
+export function waitingMs(ticket: Ticket, now: number): number
+```
+
+- возвращает `now - ticket.createdAt`
+
+**Функция `isOverdue`** — тикет ждёт дольше порога SLA.
+
+```ts
+export function isOverdue(ticket: Ticket, now: number): boolean
+```
+
+- если статус не `waiting`, возвращает `false` (просрочка бывает только у ожидающих)
+- возвращает `waitingMs(ticket, now) > SLA_THRESHOLD_MS[ticket.priority]` (`SLA_THRESHOLD_MS` — шаг 2.5, `@livedesk/models`)
+
+**Обновление `index.ts`:**
+```ts
+export * from './lib/ticket-timing';
+```
+
+**Тесты:** по чеклисту `docs/testing.md`, шаг 6.6, файл `lib/ticket-timing.spec.ts`.
+
+---
+
+#### 6.7. Токен роли и effect событий сервера.
+
+Файлы — `lib/queue-tokens.ts`, `lib/socket-effects.ts`, `index.ts`, `package.json`.
+
+**Описание:** `docs/how-it-works.md`, раздел 6, «Как событие попадает на экран»; P18, P25.
+
+**Константа `CURRENT_ROLE`** — токен DI (`InjectionToken`, `Signal` из `@angular/core`): кто вошёл. Значения по умолчанию нет: сигнал подставляет приложение из своего сервиса сессии (этап 7). `null` — роль ещё не выбрана.
+
+```ts
+export const CURRENT_ROLE = new InjectionToken<Signal<SessionRole | null>>('CURRENT_ROLE');
+```
+
+**Функция `toSocketAction`** — в `socket-effects.ts`, не экспортируется: превращает событие сервера в экшен (`Action` из `@ngrx/store`).
+
+```ts
+function toSocketAction(message: ServerEvent): Action
+```
+
+- `switch` по `message.event`:
+  - `snapshot` — `SocketActions.snapshotReceived({ snapshot: message.data })`
+  - `ticket.created` — `SocketActions.ticketCreated({ ticket: message.data })`
+  - `ticket.assigned` — `SocketActions.ticketAssigned({ ticket: message.data })`
+  - `ticket.requeued` — `SocketActions.ticketRequeued({ ticket: message.data })`
+  - `ticket.closed` — `SocketActions.ticketClosed({ ticket: message.data })`
+  - `operator.status-changed` — `SocketActions.operatorStatusChanged({ operator: message.data })`
+  - `assignment.mode-changed` — `SocketActions.assignmentModeChanged({ mode: message.data.mode })`
+  - `command.rejected` — `SocketActions.commandRejected({ rejection: message.data })`
+  - `default` — проверка `never` (исчерпывающий `switch`, CLAUDE.md)
+
+Функция не экспортируется, потому что `provideQueue` регистрирует все экспорты файла как effects (см. ниже «6.10»).
+
+**Константа `socketEvents`** — функциональный effect (`createEffect` из `@ngrx/effects`, `{ functional: true }`). Зависимости приходят аргументами со значениями по умолчанию через `inject`: в работе их подставляет Angular, а тест передаёт свои (так советует NgRx).
+
+```ts
+export const socketEvents = createEffect(
+  (transport = inject(SocketTransport)) =>
+    transport.events$.pipe(map(toSocketAction)),
+  { functional: true },
+);
+```
+
+`SocketTransport` — шаг 5.2, `@livedesk/realtime`. Каждое событие транспорта становится экшеном, NgRx отправляет его в store.
+
+**Обновление `index.ts`:**
+```ts
+export * from './lib/queue-tokens';
+```
+
+Effects наружу не экспортируются: их подключает `provideQueue` (см. ниже «6.10»).
+
+**Обновление `package.json`** — в `peerDependencies` добавить:
+```json
+"@angular/core": "^22.2.0",
+"@livedesk/realtime": "0.0.1",
+"@ngrx/effects": "^22.0.0",
+"rxjs": "^7.8.0"
+```
+
+**Тесты:** по чеклисту `docs/testing.md`, шаг 6.7, файл `lib/socket-effects.spec.ts`.
+
+---
+
+#### 6.8. Effects соединения.
+
+Файл — `lib/connection-effects.ts`.
+
+**Описание:** `docs/how-it-works.md`, раздел 6, «Когда соединение установлено»; D9, P17, P24, P25.
+
+**Константа `connectionState`** — effect: каждая смена состояния транспорта становится экшеном (`toObservable` из `@angular/core/rxjs-interop`).
+
+```ts
+export const connectionState = createEffect(
+  (transport = inject(SocketTransport)) =>
+    toObservable(transport.state).pipe(
+      map((state) => ConnectionActions.stateChanged({ state })),
+    ),
+  { functional: true },
+);
+```
+
+`toObservable` превращает сигнал в поток. Он работает только в контексте внедрения: в работе NgRx создаёт effect в нём, а тест вызывает effect внутри `TestBed.runInInjectionContext`. Значения поток выдаёт не сразу, а когда Angular выполняет свои effects (в тестах — `TestBed.tick()`); если сигнал за это время сменился несколько раз, поток выдаст только последнее значение. Для WebSocket это не страшно: между обрывом и новым подключением всегда проходит сетевой обмен.
+
+**Константа `syncOnConnect`** — effect: соединение стало `connected` — представиться и запросить снапшот.
+
+```ts
+export const syncOnConnect = createEffect(
+  (
+    actions$ = inject(Actions),
+    transport = inject(SocketTransport),
+    role = inject(CURRENT_ROLE),
+  ) => actions$.pipe(...),
+  { functional: true, dispatch: false },
+);
+```
+
+`Actions`, `ofType` — из `@ngrx/effects`. `dispatch: false` — effect ничего не отправляет в store, только команды в транспорт.
+
+Поток `actions$`:
+- `ofType(ConnectionActions.stateChanged)`
+- `filter`: состояние `connected`
+- `tap`:
+  - `const current = role()`
+  - если `current` не `null`, отправляет `transport.send({ event: 'session.identify', data: current })`
+  - отправляет `transport.send({ event: 'snapshot.request', data: null })` — и без роли: экран входа берёт из снапшота список операторов
+
+**Константа `identifyOnRoleChange`** — effect: юзер выбрал или сменил роль при живом соединении.
+
+```ts
+export const identifyOnRoleChange = createEffect(
+  (transport = inject(SocketTransport), role = inject(CURRENT_ROLE)) =>
+    toObservable(role).pipe(...),
+  { functional: true, dispatch: false },
+);
+```
+
+Поток:
+- `filter`: роль не `null` и `transport.state()` — `connected`
+- `tap`: `transport.send({ event: 'session.identify', data: <роль> })`
+
+Первое значение поток выдаёт сразу после запуска. Если в этот момент соединение уже есть, `session.identify` уйдёт и от `syncOnConnect`, и отсюда: повторный `session.identify` безвреден (`docs/messages.md`, раздел 3).
+
+**Тесты:** по чеклисту `docs/testing.md`, шаг 6.8, файл `lib/connection-effects.spec.ts`.
+
+---
+
+#### 6.9. Effects команд.
+
+Файл — `lib/command-effects.ts`.
+
+**Описание:** `docs/how-it-works.md`, раздел 6, «Как действие пользователя становится командой»; `docs/messages.md`, раздел 5.
+
+Четыре effect одного вида: экшен экрана — команда транспорту. Store они не меняют (`dispatch: false`). Каждый:
+
+```ts
+export const <имя> = createEffect(
+  (actions$ = inject(Actions), transport = inject(SocketTransport)) =>
+    actions$.pipe(
+      ofType(<экшен>),
+      tap((action) => transport.send(<команда>)),
+    ),
+  { functional: true, dispatch: false },
+);
+```
+
+| Effect | Экшен | Команда |
+|---|---|---|
+| `assignTicket` | `QueuePageActions.assignTicket` | `{ event: 'ticket.assign', data: { ticketId, operatorId } }` |
+| `setAssignmentMode` | `QueuePageActions.setAssignmentMode` | `{ event: 'assignment.set-mode', data: { mode } }` |
+| `closeTicket` | `OperatorPanelActions.closeTicket` | `{ event: 'ticket.close', data: { ticketId } }` |
+| `setOperatorStatus` | `OperatorPanelActions.setStatus` | `{ event: 'operator.set-status', data: { status } }` |
+
+Поля команды берутся из экшена. Экшен — не команда: в нём есть поле `type`, поэтому команда собирается заново.
+
+**Тесты:** по чеклисту `docs/testing.md`, шаг 6.9, файл `lib/command-effects.spec.ts`.
+
+---
+
+#### 6.10. Подключение store очереди.
+
+Файлы — `lib/provide-queue.ts`, `index.ts`.
+
+**Описание:** `docs/how-it-works.md`, раздел 6, «Зачем нужен».
+
+**Функция `provideQueue`** — провайдеры store очереди для приложения (подключается в этапе 7).
+
+```ts
+export function provideQueue(): EnvironmentProviders
+```
+
+- возвращает `makeEnvironmentProviders([...])` (`@angular/core`) с двумя провайдерами:
+  - `provideState(queueFeature)` (`@ngrx/store`) — регистрирует reducer под ключом `queue`
+  - `provideEffects(socketEffects, connectionEffects, commandEffects)` (`@ngrx/effects`) — запускает все effects
+
+Effects импортируются целыми файлами: `import * as socketEffects from './socket-effects'` и так же два других. `provideEffects` берёт из такого объекта всё, что создано через `createEffect`.
+
+Чего `provideQueue` не подключает, приложение подключает само (этап 7):
+- `provideStore()` — корневой store
+- `provideRealtime(...)` — транспорт (шаг 5.8)
+- `{ provide: CURRENT_ROLE, useValue: <сигнал роли> }` (см. выше «6.7»)
+
+**Обновление `index.ts`:**
+```ts
+export * from './lib/provide-queue';
+```
+
+**Тесты:** по чеклисту `docs/testing.md`, шаг 6.10, файл `lib/provide-queue.spec.ts` — проверка, что всё собрано вместе: событие транспорта доходит до store, а подключение отправляет команды.
+
+---
 
 ### Этап 7. Web-приложение (`apps/web` + `libs/ui`)
 
@@ -1158,3 +1722,4 @@ constructor() {
 | 2026-12-12 | Этап 4 переписан по шагам 4.1–4.7. Кадры WebSocket разбирает своя функция `parseWsFrame` (`messageParser` у `WsAdapter`) и отдаёт всё в один обработчик gateway, где стоит парсер команд. Заготовка Nx (`AppController`, `AppService`, префикс `api`) удаляется. Адрес — `ws://localhost:<PORT>/ws`, `PORT` по умолчанию 3000. Ручная проверка — в консоли браузера. | `WsAdapter` по умолчанию молча выбрасывает невалидный JSON и неизвестный `event`, а по `messages.md` некорректное сообщение пишется в лог. HTTP-эндпоинтов в v1 нет. Консоль браузера не требует установки. | Автор |
 | 2026-12-13 | Этап 5 переписан по образцу этапа 4: шаги 5.1–5.8 с файлами, сигнатурами и действиями. Добавлены P22 (состояния соединения, внедрение времени и подключения) и P23 (порядок и задержка в демо, команды без соединения). | Старый текст этапа не позволял писать код по плану; нерешённые вопросы решены с автором до начала этапа. | Автор |
 | 2026-12-15 | Код-ревью этапа 5: если подключение не удалось даже создать, WebSocket-транспорт считает это обрывом и пробует снова; оба транспорта отключаются, когда Angular уничтожает их injector. Шаг 5.9. | Иначе после исключения в `new WebSocket(url)` транспорт навсегда остаётся в `reconnecting`, а сокет, таймеры и движок демо-режима продолжают работать после уничтожения приложения. | Автор |
+| 2026-12-15 | Этап 6 переписан по образцу этапа 4: шаги 6.1–6.10 с файлами, сигнатурами и действиями. Добавлены P24 (что хранит store: соединение, признак снапшота, последний отказ; время ожидания — функции; счётчик закрытых до 200) и P25 (роль через токен `CURRENT_ROLE`, когда уходят `session.identify` и `snapshot.request`). Effect для отказа заменён полем в store. | Старый текст этапа не позволял писать код по плану; нерешённые вопросы решены с автором до начала этапа. | Автор |

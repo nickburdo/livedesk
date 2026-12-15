@@ -521,3 +521,289 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
   - Подключаются провайдеры режима сервера (`prepare({ mode: 'server', url: 'ws://test/ws' })`).
   - Проверить: транспорт — WebSocket (`expect(transport).toBeInstanceOf(WebSocketTransport)`).
   - Проверить: адрес передан (`expect(TestBed.inject(REALTIME_URL)).toBe('ws://test/ws')`).
+
+## 6. `libs/queue`
+
+Источник случаев — `docs/how-it-works.md`, раздел 6. План — `docs/plans/v1-plan.md`, этап 6.
+
+Тикеты, операторы и снапшоты в тестах собираются функциями `makeTicket`, `makeOperator`, `makeSnapshot` из `lib/testing/queue-fixtures.ts` (шаг 6.3). Тест задаёт только поля, которые ему важны, остальное заполняется по умолчанию.
+
+### Шаги 6.3–6.4. Reducer — `lib/queue-feature.reducer.spec.ts`
+
+**Подготовка.**
+
+**Идея.** Reducer — чистая функция: получает состояние и экшен, возвращает новое состояние. Тест прогоняет через него несколько экшенов подряд, начиная с начального состояния, и смотрит, что получилось. Ни `TestBed`, ни подделок не нужно.
+
+- **Функция `reduce(...actions: Action[])`**, вызывается в начале каждого теста.
+  - Прогоняет экшены через reducer по очереди, начиная с начального состояния, и возвращает итоговое состояние (`return actions.reduce(queueFeature.reducer, initialQueueState)`; `Action` — из `@ngrx/store`).
+
+#### Шаг 6.3. События сервера
+
+- [x] **`a snapshot replaces tickets, operators and mode`**
+  - Создаётся тикет, потом приходит снапшот, где этого тикета нет (`reduce(SocketActions.ticketCreated({ ticket: makeTicket({ id: 't-old' }) }), SocketActions.snapshotReceived({ snapshot: makeSnapshot({ tickets: [makeTicket({ id: 't-1' })], operators: [makeOperator({ id: 'op-1' })], assignmentMode: 'manual' }) }))`).
+  - Проверить: остались только тикеты снапшота (`state.tickets.ids` — `['t-1']`).
+  - Проверить: операторы из снапшота (`state.operators.ids` — `['op-1']`).
+  - Проверить: режим из снапшота (`state.assignmentMode` — `'manual'`).
+  - Проверить: снапшот получен (`state.synced` — `true`).
+- [x] **`a created ticket is added`**
+  - Создаётся тикет (`reduce(SocketActions.ticketCreated({ ticket }))`, где `ticket = makeTicket({ id: 't-1' })`).
+  - Проверить: тикет в store (`state.tickets.entities['t-1']` — `toEqual(ticket)`).
+- [x] **`an assigned or requeued ticket replaces the old version`** — таблица из 2 строк (`it.each`):
+  - строки (экшен и новая версия тикета):
+    - `{ name: 'assigned', action: SocketActions.ticketAssigned, ticket: makeTicket({ id: 't-1', status: 'in_progress', assignedOperatorId: 'op-1', assignedAt: 5 }) }`
+    - `{ name: 'requeued', action: SocketActions.ticketRequeued, ticket: makeTicket({ id: 't-1', status: 'waiting', createdAt: 7 }) }`
+  - Название теста — `'$name ticket replaces the old version'`.
+  - Снапшот с прежней версией тикета, потом экшен строки (`reduce(SocketActions.snapshotReceived({ snapshot: makeSnapshot({ tickets: [makeTicket({ id: 't-1' })] }) }), action({ ticket }))`).
+  - Проверить: в store новая версия (`state.tickets.entities['t-1']` — `toEqual(ticket)`).
+  - Проверить: тикет не задвоился (`state.tickets.ids` — `['t-1']`).
+- [x] **`a closed ticket replaces the old version`**
+  - Снапшот с тикетом в работе, потом тикет закрывается (`reduce(SocketActions.snapshotReceived({ snapshot: makeSnapshot({ tickets: [makeTicket({ id: 't-1', status: 'in_progress' })] }) }), SocketActions.ticketClosed({ ticket: closed }))`, где `closed = makeTicket({ id: 't-1', status: 'closed', closedAt: 9 })`).
+  - Проверить: в store закрытая версия (`state.tickets.entities['t-1']` — `toEqual(closed)`).
+- [x] **`only the last 200 closed tickets are kept`**
+  - (Самый старый закрытый тикет стоит в снапшоте последним: так видно, что удаляется самый старый по `closedAt`, а не первый в списке.)
+  - 200 закрытых тикетов, самый старый из них — последним в списке (`const closed = [...Array.from({ length: 199 }, (_, i) => makeTicket({ id: 'c-' + i, status: 'closed', closedAt: 10 + i })), makeTicket({ id: 'c-oldest', status: 'closed', closedAt: 1 })]`).
+  - Снапшот с ними и с одним ожидающим тикетом (`SocketActions.snapshotReceived({ snapshot: makeSnapshot({ tickets: [...closed, makeTicket({ id: 'w-1' })] }) })`).
+  - Закрывается ещё один тикет, самый новый (`SocketActions.ticketClosed({ ticket: makeTicket({ id: 'c-new', status: 'closed', closedAt: 500 }) })`).
+  - Оба экшена — через `reduce(...)`.
+  - Проверить: самый старый закрытый удалён (`state.tickets.entities['c-oldest']` — `undefined`).
+  - Проверить: новый закрытый на месте (`state.tickets.entities['c-new']` определён).
+  - Проверить: ожидающий тикет не тронут (`state.tickets.entities['w-1']` определён).
+  - Проверить: всего 201 тикет — 200 закрытых и один ожидающий (`state.tickets.ids` — длина 201).
+- [x] **`an operator status change replaces the operator`**
+  - Снапшот с оператором, потом его статус меняется (`reduce(SocketActions.snapshotReceived({ snapshot: makeSnapshot({ operators: [makeOperator({ id: 'op-1' })] }) }), SocketActions.operatorStatusChanged({ operator }))`, где `operator = makeOperator({ id: 'op-1', status: 'break' })`).
+  - Проверить: в store новая версия (`state.operators.entities['op-1']` — `toEqual(operator)`).
+- [x] **`a mode change sets the mode`**
+  - Режим меняется (`reduce(SocketActions.assignmentModeChanged({ mode: 'manual' }))`).
+  - Проверить: режим `manual` (`state.assignmentMode`).
+- [x] **`a rejection is remembered`**
+  - Приходит отказ (`reduce(SocketActions.commandRejected({ rejection }))`, где `rejection: Rejection = { command: 'ticket.assign', reason: 'operator-not-online' }`).
+  - Проверить: отказ в store (`state.lastRejection` — `toEqual(rejection)`).
+
+#### Шаг 6.4. Соединение и отказ
+
+- [ ] **`a connection change is stored`**
+  - Соединение переходит в `reconnecting` (`reduce(ConnectionActions.stateChanged({ state: 'reconnecting' }))`).
+  - Проверить: состояние в store (`state.connectionState` — `'reconnecting'`).
+- [ ] **`losing the connection clears synced`**
+  - Соединение есть, приходит снапшот, потом связь обрывается (`reduce(ConnectionActions.stateChanged({ state: 'connected' }), SocketActions.snapshotReceived({ snapshot: makeSnapshot() }), ConnectionActions.stateChanged({ state: 'reconnecting' }))`).
+  - Проверить: признак снят (`state.synced` — `false`).
+- [ ] **`reconnecting alone does not set synced`**
+  - Снапшот, обрыв, новое подключение — без нового снапшота (`reduce(SocketActions.snapshotReceived({ snapshot: makeSnapshot() }), ConnectionActions.stateChanged({ state: 'reconnecting' }), ConnectionActions.stateChanged({ state: 'connected' }))`).
+  - Проверить: признака нет, пока не придёт новый снапшот (`state.synced` — `false`).
+- [ ] **`dismissing clears the rejection`**
+  - Приходит отказ, юзер закрывает сообщение (`reduce(SocketActions.commandRejected({ rejection: { command: 'ticket.close', reason: 'ticket-not-found' } }), NotificationActions.rejectionDismissed())`).
+  - Проверить: отказа нет (`state.lastRejection` — `null`).
+
+### Шаг 6.5. Selectors — `lib/queue-feature.selectors.spec.ts`
+
+**Подготовка.**
+
+**Идея.** Selector получает корневое состояние store, где состояние очереди лежит под ключом `queue`, и вычисляет из него данные для экрана. Тест собирает состояние настоящим reducer из снапшота, кладёт его под ключ `queue` и вызывает selector как обычную функцию.
+
+- **Функция `rootFrom(snapshot: Snapshot)`**, вызывается в начале каждого теста.
+  - Собирает состояние очереди из снапшота и возвращает корневое состояние (`return { queue: queueFeature.reducer(initialQueueState, SocketActions.snapshotReceived({ snapshot })) }`).
+
+- [ ] **`waiting tickets are sorted by priority, then by waiting time`**
+  - Снапшот с ожидающими тикетами вперемешку и одним тикетом в работе (`rootFrom(makeSnapshot({ tickets: [makeTicket({ id: 'low', priority: 'low', createdAt: 0 }), makeTicket({ id: 'normal-late', createdAt: 20 }), makeTicket({ id: 'high', priority: 'high', createdAt: 30 }), makeTicket({ id: 'normal-early', createdAt: 10 }), makeTicket({ id: 'busy', status: 'in_progress' })] }))`).
+  - Проверить: сначала `high`, потом два `normal` — кто создан раньше, тот раньше, — потом `low`; тикета в работе нет (`queueFeature.selectWaitingTickets(root).map((t) => t.id)` — `['high', 'normal-early', 'normal-late', 'low']`).
+- [ ] **`tickets in progress are sorted by assignment time`**
+  - Снапшот с двумя тикетами в работе и одним ожидающим (`rootFrom(makeSnapshot({ tickets: [makeTicket({ id: 'late', status: 'in_progress', assignedAt: 20 }), makeTicket({ id: 'early', status: 'in_progress', assignedAt: 10 }), makeTicket({ id: 'waiting' })] }))`).
+  - Проверить: только тикеты в работе, кто раньше назначен, тот раньше (`queueFeature.selectInProgressTickets(root).map((t) => t.id)` — `['early', 'late']`).
+- [ ] **`each operator comes with its current ticket`**
+  - Снапшот: у первого оператора тикет есть, у второго тикета нет, у третьего id тикета, которого нет в store (`rootFrom(makeSnapshot({ tickets: [ticket], operators: [withTicket, idle, broken] }))`, где `ticket = makeTicket({ id: 't-1', status: 'in_progress' })`, `withTicket = makeOperator({ id: 'op-1', status: 'busy', currentTicketId: 't-1' })`, `idle = makeOperator({ id: 'op-2' })`, `broken = makeOperator({ id: 'op-3', currentTicketId: 't-missing' })`).
+  - Проверить: каждый оператор со своим тикетом или с `null` (`queueFeature.selectOperatorsWithTickets(root)` — `toEqual([{ operator: withTicket, ticket }, { operator: idle, ticket: null }, { operator: broken, ticket: null }])`).
+- [ ] **`free operators are the online ones`**
+  - Снапшот с операторами во всех статусах, `online` — двое (`rootFrom(makeSnapshot({ operators: [makeOperator({ id: 'a' }), makeOperator({ id: 'b' }), makeOperator({ id: 'c', status: 'busy' }), makeOperator({ id: 'd', status: 'break' }), makeOperator({ id: 'e', status: 'offline' })] }))`).
+  - Проверить: свободных двое (`queueFeature.selectFreeOperatorCount(root)` — `2`).
+- [ ] **`closed tickets are counted`**
+  - Снапшот с двумя закрытыми и одним ожидающим тикетом (`rootFrom(makeSnapshot({ tickets: [makeTicket({ id: 'c-1', status: 'closed' }), makeTicket({ id: 'c-2', status: 'closed' }), makeTicket({ id: 'w-1' })] }))`).
+  - Проверить: закрытых два (`queueFeature.selectClosedCount(root)` — `2`).
+- [ ] **`isConnected follows the connection state`**
+  - (Здесь состояние собирается не из снапшота, а из экшена соединения.)
+  - Проверить: в начальном состоянии соединения нет (`queueFeature.selectIsConnected({ queue: initialQueueState })` — `false`).
+  - Соединение становится `connected` (`const root = { queue: queueFeature.reducer(initialQueueState, ConnectionActions.stateChanged({ state: 'connected' })) }`).
+  - Проверить: соединение есть (`queueFeature.selectIsConnected(root)` — `true`).
+- [ ] **`selectTicketOfOperator returns the operator's ticket`**
+  - Снапшот: у первого оператора тикет есть, у второго нет (`rootFrom(makeSnapshot({ tickets: [ticket], operators: [makeOperator({ id: 'op-1', status: 'busy', currentTicketId: 't-1' }), makeOperator({ id: 'op-2' })] }))`, где `ticket = makeTicket({ id: 't-1', status: 'in_progress' })`).
+  - Проверить: тикет первого оператора (`selectTicketOfOperator('op-1')(root)` — `toEqual(ticket)`).
+  - Проверить: у второго тикета нет (`selectTicketOfOperator('op-2')(root)` — `null`).
+  - Проверить: у неизвестного оператора тикета нет (`selectTicketOfOperator('op-x')(root)` — `null`).
+
+### Шаг 6.6. Время ожидания и просрочка — `lib/ticket-timing.spec.ts`
+
+Подготовка не нужна: функции получают тикет и «сейчас» аргументами.
+
+- [ ] **`waitingMs is the time since creation`**
+  - Тикет создан в 1000, сейчас 4000 (`waitingMs(makeTicket({ id: 't-1', createdAt: 1000 }), 4000)`).
+  - Проверить: ждёт 3000 мс (результат — `3000`).
+- [ ] **`a waiting ticket is overdue only past its threshold`** — таблица из 6 строк (`it.each`):
+  - строки — по две на приоритет: ровно на пороге и на 1 мс дольше:
+    - `{ priority: 'high', waited: 30_000, overdue: false }`, `{ priority: 'high', waited: 30_001, overdue: true }`
+    - `{ priority: 'normal', waited: 60_000, overdue: false }`, `{ priority: 'normal', waited: 60_001, overdue: true }`
+    - `{ priority: 'low', waited: 120_000, overdue: false }`, `{ priority: 'low', waited: 120_001, overdue: true }`
+  - Название теста — `'$priority ticket after $waited ms: overdue $overdue'`.
+  - Тикет создан в 0, сейчас — `waited` (`isOverdue(makeTicket({ id: 't-1', priority, createdAt: 0 }), waited)`).
+  - Проверить: результат — `overdue`.
+- [ ] **`a ticket in progress is never overdue`**
+  - Тикет в работе ждёт намного дольше любого порога (`isOverdue(makeTicket({ id: 't-1', status: 'in_progress', createdAt: 0 }), 1_000_000)`).
+  - Проверить: не просрочен (результат — `false`).
+
+### Шаг 6.7. Effect событий сервера — `lib/socket-effects.spec.ts`
+
+**Подготовка.**
+
+**Идея.** Функциональный effect — обычная функция: зависимости приходят аргументами, на выходе поток экшенов. Тест передаёт поддельный транспорт, у которого есть только поток событий, сам кладёт в этот поток событие и смотрит, какой экшен вышел. `TestBed` не нужен.
+
+- **Функция `prepare()`**, вызывается в начале каждого теста.
+1. Поток событий, в который тест кладёт события сервера (`const events$ = new Subject<ServerEvent>()`).
+2. Поддельный транспорт — объект только с этим потоком (`const transport = { events$ } as unknown as SocketTransport`).
+3. Массив экшенов, которые выдал effect (`const actions: Action[] = []`).
+4. Effect запускается с поддельным транспортом, его экшены складываются в массив (`socketEvents(transport).subscribe((action) => actions.push(action))`).
+5. Возвращает `{ events$, actions }`.
+
+- Константы данных — вне `prepare` (`const TICKET = makeTicket({ id: 't-1' })`, `const OPERATOR = makeOperator({ id: 'op-1' })`, `const SNAPSHOT = makeSnapshot({ tickets: [TICKET] })`, `const REJECTION: Rejection = { command: 'ticket.close', reason: 'ticket-not-found' }`).
+
+- [ ] **`each server event becomes its action`** — таблица из 8 строк (`it.each`), по строке на событие:
+  - строки (событие и ожидаемый экшен):
+    - `{ message: { event: 'snapshot', data: SNAPSHOT }, expected: SocketActions.snapshotReceived({ snapshot: SNAPSHOT }) }`
+    - `{ message: { event: 'ticket.created', data: TICKET }, expected: SocketActions.ticketCreated({ ticket: TICKET }) }`
+    - `{ message: { event: 'ticket.assigned', data: TICKET }, expected: SocketActions.ticketAssigned({ ticket: TICKET }) }`
+    - `{ message: { event: 'ticket.requeued', data: TICKET }, expected: SocketActions.ticketRequeued({ ticket: TICKET }) }`
+    - `{ message: { event: 'ticket.closed', data: TICKET }, expected: SocketActions.ticketClosed({ ticket: TICKET }) }`
+    - `{ message: { event: 'operator.status-changed', data: OPERATOR }, expected: SocketActions.operatorStatusChanged({ operator: OPERATOR }) }`
+    - `{ message: { event: 'assignment.mode-changed', data: { mode: 'manual' } }, expected: SocketActions.assignmentModeChanged({ mode: 'manual' }) }`
+    - `{ message: { event: 'command.rejected', data: REJECTION }, expected: SocketActions.commandRejected({ rejection: REJECTION }) }`
+  - Тип строк — массив `{ message: ServerEvent; expected: Action }`, иначе TypeScript не примет литералы событий.
+  - Название теста — `'$message.event becomes its action'`.
+  - Транспорт выдаёт событие строки (`events$.next(message)`).
+  - Проверить: вышел ровно ожидаемый экшен (`actions` — `toEqual([expected])`).
+
+### Шаг 6.8. Effects соединения — `lib/connection-effects.spec.ts`
+
+**Подготовка.**
+
+**Идея.** Состояние соединения и роль — сигналы, поэтому тест подставляет вместо них свои сигналы и меняет их через `set`. Effects, которые следят за сигналом через `toObservable`, тест запускает внутри `TestBed.runInInjectionContext`: без контекста внедрения `toObservable` не работает. Значение сигнала доходит до такого effect только после `TestBed.tick()` — Angular в этот момент выполняет свои effects. Effect `syncOnConnect` сигналы не слушает, он получает экшены, поэтому тест кладёт экшены в свой поток сам. Каждый тест запускает только тот effect, который проверяет.
+
+- Константы ролей — вне `prepare` (`const SUPERVISOR: SessionRole = { role: 'supervisor' }`, `const OPERATOR: SessionRole = { role: 'operator', operatorId: 'op-1' }`).
+- Константа команды (`const SNAPSHOT_REQUEST: ClientCommand = { event: 'snapshot.request', data: null }`).
+
+- **Функция `prepare()`**, вызывается в начале каждого теста.
+1. Сигнал состояния соединения (`const state = signal<ConnectionState>('offline')`).
+2. Сигнал роли (`const role = signal<SessionRole | null>(null)`).
+3. Мок отправки команд (`const send = vi.fn()`).
+4. Поддельный транспорт — объект с сигналом состояния и отправкой (`const transport = { state, send } as unknown as SocketTransport`).
+5. Поток экшенов, в который тест кладёт экшены сам (`const actions$ = new Subject<Action>()`).
+6. Функция `connectionBecomes` — экшен «соединение сменилось», как его отправил бы effect `connectionState` (`const connectionBecomes = (next: ConnectionState) => actions$.next(ConnectionActions.stateChanged({ state: next }))`).
+7. Возвращает `{ state, role, send, transport, actions$, connectionBecomes }`.
+
+#### Effect `connectionState`
+
+- [ ] **`every connection change becomes an action`**
+  - Массив экшенов effect (`const dispatched: Action[] = []`).
+  - Effect запускается в контексте внедрения (`TestBed.runInInjectionContext(() => connectionState(transport)).subscribe((action) => dispatched.push(action))`).
+  - Angular выполняет effects (`TestBed.tick()`).
+  - Соединение переходит в `reconnecting`, Angular выполняет effects (`state.set('reconnecting')`, `TestBed.tick()`).
+  - Соединение переходит в `connected`, Angular выполняет effects (`state.set('connected')`, `TestBed.tick()`).
+  - Проверить: по экшену на каждое состояние, по порядку (`dispatched` — `toEqual([ConnectionActions.stateChanged({ state: 'offline' }), ConnectionActions.stateChanged({ state: 'reconnecting' }), ConnectionActions.stateChanged({ state: 'connected' })])`).
+
+#### Effect `syncOnConnect`
+
+В этих тестах effect запускается так: `syncOnConnect(actions$, transport, role).subscribe()`.
+
+- [ ] **`connecting sends identify, then a snapshot request`**
+  - Юзер вошёл как оператор (`role.set(OPERATOR)`).
+  - Effect запускается, соединение становится `connected` (`connectionBecomes('connected')`).
+  - Проверить: сначала `session.identify` с ролью, потом запрос снапшота (`send.mock.calls` — `toEqual([[{ event: 'session.identify', data: OPERATOR }], [SNAPSHOT_REQUEST]])`).
+- [ ] **`without a role only the snapshot is requested`**
+  - Роль не выбрана; effect запускается, соединение становится `connected` (`connectionBecomes('connected')`).
+  - Проверить: ушёл только запрос снапшота (`send.mock.calls` — `toEqual([[SNAPSHOT_REQUEST]])`).
+- [ ] **`every reconnect requests a snapshot again`**
+  - Effect запускается; подключение, обрыв, снова подключение (`connectionBecomes('connected')`, `connectionBecomes('reconnecting')`, `connectionBecomes('connected')`).
+  - Проверить: снапшот запрошен два раза (`send` вызван два раза, оба раза с `SNAPSHOT_REQUEST`).
+- [ ] **`other states send nothing`**
+  - Effect запускается; соединение переходит в `reconnecting`, потом в `offline` (`connectionBecomes('reconnecting')`, `connectionBecomes('offline')`).
+  - Проверить: команд нет (`send` не вызван).
+
+#### Effect `identifyOnRoleChange`
+
+В этих тестах effect запускается так: `TestBed.runInInjectionContext(() => identifyOnRoleChange(transport, role)).subscribe()`.
+
+- [ ] **`choosing a role while connected sends identify`**
+  - Соединение есть (`state.set('connected')`).
+  - Effect запускается, Angular выполняет effects: роли ещё нет, ничего не уходит (`TestBed.tick()`).
+  - Юзер выбирает роль, Angular выполняет effects (`role.set(SUPERVISOR)`, `TestBed.tick()`).
+  - Проверить: ушёл `session.identify` с ролью (`send` — `toHaveBeenCalledExactlyOnceWith({ event: 'session.identify', data: SUPERVISOR })`).
+- [ ] **`changing the role sends identify again`**
+  - Соединение есть; effect запускается, Angular выполняет effects (`state.set('connected')`, `TestBed.tick()`).
+  - Юзер входит супервайзером, потом меняет роль на оператора; после каждого шага Angular выполняет effects (`role.set(SUPERVISOR)`, `TestBed.tick()`, `role.set(OPERATOR)`, `TestBed.tick()`).
+  - Проверить: два `session.identify`, последний — с ролью оператора (`send` вызван два раза; `send` — `toHaveBeenLastCalledWith({ event: 'session.identify', data: OPERATOR })`).
+- [ ] **`choosing a role without a connection sends nothing`**
+  - Соединения нет (состояние `offline` из `prepare`); effect запускается, Angular выполняет effects (`TestBed.tick()`).
+  - Юзер выбирает роль, Angular выполняет effects (`role.set(SUPERVISOR)`, `TestBed.tick()`).
+  - Проверить: команд нет (`send` не вызван).
+- [ ] **`signing out sends nothing`**
+  - (Роль выбрана до запуска effect: первое значение уходит сразу, это поведение из плана 6.8.)
+  - Соединение есть, юзер уже вошёл (`state.set('connected')`, `role.set(SUPERVISOR)`).
+  - Effect запускается, Angular выполняет effects (`TestBed.tick()`).
+  - Проверить: ушёл один `session.identify` (`send` вызван один раз).
+  - Юзер выходит, Angular выполняет effects (`role.set(null)`, `TestBed.tick()`).
+  - Проверить: новых команд нет (`send` по-прежнему вызван один раз).
+
+### Шаг 6.9. Effects команд — `lib/command-effects.spec.ts`
+
+**Подготовка.**
+
+**Идея.** Каждый effect превращает экшен экрана в команду транспорта. Тест запускает все четыре effect с одним потоком экшенов и поддельным транспортом, кладёт в поток один экшен и смотрит, какая команда ушла. Если на экшен отозвался не тот effect или два сразу, это видно по вызовам `send`.
+
+- **Функция `prepare()`**, вызывается в начале каждого теста.
+1. Поток экшенов (`const actions$ = new Subject<Action>()`).
+2. Мок отправки команд (`const send = vi.fn()`).
+3. Поддельный транспорт — объект только с отправкой (`const transport = { send } as unknown as SocketTransport`).
+4. Все четыре effect запускаются (`for (const effect of [assignTicket, setAssignmentMode, closeTicket, setOperatorStatus]) effect(actions$, transport).subscribe()`).
+5. Возвращает `{ actions$, send }`.
+
+- [ ] **`each screen action sends its command`** — таблица из 4 строк (`it.each`):
+  - строки (экшен и ожидаемая команда):
+    - `{ action: QueuePageActions.assignTicket({ ticketId: 't-1', operatorId: 'op-1' }), command: { event: 'ticket.assign', data: { ticketId: 't-1', operatorId: 'op-1' } } }`
+    - `{ action: QueuePageActions.setAssignmentMode({ mode: 'manual' }), command: { event: 'assignment.set-mode', data: { mode: 'manual' } } }`
+    - `{ action: OperatorPanelActions.closeTicket({ ticketId: 't-1' }), command: { event: 'ticket.close', data: { ticketId: 't-1' } } }`
+    - `{ action: OperatorPanelActions.setStatus({ status: 'break' }), command: { event: 'operator.set-status', data: { status: 'break' } } }`
+  - Тип строк — массив `{ action: Action; command: ClientCommand }`.
+  - Название теста — `'$action.type sends $command.event'`.
+  - Экран отправляет экшен строки (`actions$.next(action)`).
+  - Проверить: ушла ровно одна команда, и это команда строки (`send` — `toHaveBeenCalledExactlyOnceWith(command)`).
+
+### Шаг 6.10. Подключение store очереди — `lib/provide-queue.spec.ts`
+
+**Подготовка.**
+
+**Идея.** Здесь проверяется, что всё собрано вместе: настоящий store, reducer и effects, подключённые через `provideQueue`. Подделывается только транспорт, а роль — обычный сигнал. Тест кладёт событие в поток транспорта и смотрит в store; меняет состояние соединения и смотрит, какие команды ушли.
+
+- **Функция `prepare()`**, вызывается в начале каждого теста.
+1. Поток событий транспорта (`const events$ = new Subject<ServerEvent>()`).
+2. Сигнал состояния соединения (`const state = signal<ConnectionState>('offline')`).
+3. Мок отправки команд (`const send = vi.fn()`).
+4. Провайдеры в `TestBed`: корневой store, store очереди, поддельный транспорт и сигнал роли (роль не выбрана)
+```ts
+TestBed.configureTestingModule({
+  providers: [
+    provideStore(),
+    provideQueue(),
+    { provide: SocketTransport, useValue: { events$, state, send } },
+    { provide: CURRENT_ROLE, useValue: signal(null) },
+  ],
+});
+```
+5. Store (`const store = TestBed.inject(Store)`); в этот момент Angular создаёт окружение и запускает effects.
+6. Возвращает `{ store, events$, state, send }`.
+
+- [ ] **`a transport event reaches the store`**
+  - Транспорт выдаёт снапшот с одним тикетом (`events$.next({ event: 'snapshot', data: makeSnapshot({ tickets: [ticket] }) })`, где `ticket = makeTicket({ id: 't-1' })`).
+  - Проверить: тикет в store (`store.selectSignal(queueFeature.selectAllTickets)()` — `toEqual([ticket])`).
+- [ ] **`connecting requests a snapshot`**
+  - Соединение становится `connected`, Angular выполняет effects (`state.set('connected')`, `TestBed.tick()`).
+  - Проверить: состояние соединения в store (`store.selectSignal(queueFeature.selectIsConnected)()` — `true`).
+  - Проверить: снапшот запрошен (`send` — `toHaveBeenCalledWith({ event: 'snapshot.request', data: null })`).
+- [ ] **`a screen action becomes a command`**
+  - Экран отправляет экшен «назначить» (`store.dispatch(QueuePageActions.assignTicket({ ticketId: 't-1', operatorId: 'op-1' }))`).
+  - Проверить: ушла команда назначения (`send` — `toHaveBeenCalledWith({ event: 'ticket.assign', data: { ticketId: 't-1', operatorId: 'op-1' } })`).

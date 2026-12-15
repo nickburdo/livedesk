@@ -2,7 +2,9 @@
   "name": "@livedesk/queue",
   "version": "0.0.1",
   "peerDependencies": {
-    "@angular/core": "^22.2.0"
+    "@livedesk/models": "0.0.1",
+    "@ngrx/entity": "^22.0.0",
+    "@ngrx/store": "^22.0.0"
   },
   "sideEffects": false,
   "private": true
