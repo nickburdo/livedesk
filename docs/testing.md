@@ -666,7 +666,7 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
 
 - Константы данных — вне `prepare` (`const TICKET = makeTicket({ id: 't-1' })`, `const OPERATOR = makeOperator({ id: 'op-1' })`, `const SNAPSHOT = makeSnapshot({ tickets: [TICKET] })`, `const REJECTION: Rejection = { command: 'ticket.close', reason: 'ticket-not-found' }`).
 
-- [ ] **`each server event becomes its action`** — таблица из 8 строк (`it.each`), по строке на событие:
+- [x] **`each server event becomes its action`** — таблица из 8 строк (`it.each`), по строке на событие:
   - строки (событие и ожидаемый экшен):
     - `{ message: { event: 'snapshot', data: SNAPSHOT }, expected: SocketActions.snapshotReceived({ snapshot: SNAPSHOT }) }`
     - `{ message: { event: 'ticket.created', data: TICKET }, expected: SocketActions.ticketCreated({ ticket: TICKET }) }`
