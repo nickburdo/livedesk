@@ -1,18 +1,28 @@
 import { EntityState } from '@ngrx/entity';
-import { Ticket } from '@livedesk/models';
+import { Operator, Ticket, TicketPriority } from '@livedesk/models';
 import {
   initialQueueState,
   operatorsAdapter,
   ticketsAdapter,
 } from './queue-state';
-import { createFeature, createReducer, on } from '@ngrx/store';
+import { createFeature, createReducer, createSelector, on } from '@ngrx/store';
 import {
   ConnectionActions,
   NotificationActions,
   SocketActions,
 } from './queue-actions';
 
+export interface OperatorWithTicket {
+  readonly operator: Operator;
+  readonly ticket: Ticket | null;
+}
+
 const CLOSED_TICKET_LIMIT = 200;
+const PRIORITY_RANK: Readonly<Record<TicketPriority, number>> = {
+  high: 0,
+  normal: 1,
+  low: 2,
+};
 
 function keepLastClosed(tickets: EntityState<Ticket>): EntityState<Ticket> {
   const closedTickets = ticketsAdapter
@@ -30,6 +40,13 @@ function keepLastClosed(tickets: EntityState<Ticket>): EntityState<Ticket> {
     .map((t) => t.id);
 
   return ticketsAdapter.removeMany(oldestIds, tickets);
+}
+
+function compareWaiting(a: Ticket, b: Ticket): number {
+  return (
+    PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||
+    a.createdAt - b.createdAt
+  );
 }
 
 export const queueFeature = createFeature({
@@ -89,4 +106,77 @@ export const queueFeature = createFeature({
       lastRejection: null,
     })),
   ),
+  extraSelectors: ({
+    selectTickets,
+    selectOperators,
+    selectConnectionState,
+  }) => {
+    const {
+      selectAll: selectAllTickets,
+      selectEntities: selectTicketEntities,
+    } = ticketsAdapter.getSelectors(selectTickets);
+    const {
+      selectAll: selectAllOperators,
+      selectEntities: selectOperatorEntities,
+    } = operatorsAdapter.getSelectors(selectOperators);
+    const selectWaitingTickets = createSelector(selectAllTickets, (tickets) =>
+      tickets.filter((t) => t.status === 'waiting').sort(compareWaiting),
+    );
+    const selectInProgressTickets = createSelector(
+      selectAllTickets,
+      (tickets) =>
+        tickets
+          .filter((t) => t.status === 'in_progress')
+          .sort((a, b) => (a.assignedAt ?? 0) - (b.assignedAt ?? 0)),
+    );
+    const selectClosedCount = createSelector(
+      selectAllTickets,
+      (tickets) => tickets.filter((t) => t.status === 'closed').length,
+    );
+    const selectOperatorsWithTickets = createSelector(
+      selectAllOperators,
+      selectTicketEntities,
+      (operators, ticketEntities): OperatorWithTicket[] => {
+        return operators.map((o) => ({
+          operator: o,
+          ticket: o.currentTicketId
+            ? (ticketEntities[o.currentTicketId] ?? null)
+            : null,
+        }));
+      },
+    );
+    const selectFreeOperatorCount = createSelector(
+      selectAllOperators,
+      (operators) => operators.filter((o) => o.status === 'online').length,
+    );
+    const selectIsConnected = createSelector(
+      selectConnectionState,
+      (connectionState) => connectionState === 'connected',
+    );
+
+    return {
+      selectAllTickets,
+      selectTicketEntities,
+      selectWaitingTickets,
+      selectInProgressTickets,
+      selectOperatorsWithTickets,
+      selectClosedCount,
+      selectAllOperators,
+      selectOperatorEntities,
+      selectFreeOperatorCount,
+      selectIsConnected,
+    };
+  },
 });
+
+export function selectTicketOfOperator(operatorId: string) {
+  return createSelector(
+    queueFeature.selectOperatorEntities,
+    queueFeature.selectTicketEntities,
+    (operators, tickets) => {
+      const operator = operators[operatorId];
+      const ticketId = operator?.currentTicketId;
+      return ticketId ? (tickets[ticketId] ?? null) : null;
+    },
+  );
+}

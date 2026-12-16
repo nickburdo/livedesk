@@ -1,3 +1,4 @@
 export type { QueueState, Rejection } from './lib/queue-state';
 export * from './lib/queue-actions';
-export { queueFeature } from './lib/queue-feature';
+export { queueFeature, selectTicketOfOperator } from './lib/queue-feature';
+export type { OperatorWithTicket } from './lib/queue-feature';

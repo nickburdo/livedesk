@@ -1402,6 +1402,8 @@ export type { OperatorWithTicket } from './lib/queue-feature';
 
 **Тесты:** по чеклисту `docs/testing.md`, шаг 6.5, файл `lib/queue-feature.selectors.spec.ts`.
 
+**Выполнено 2026-12-16.** Тесты: 7.
+
 ---
 
 #### 6.6. Время ожидания и просрочка.

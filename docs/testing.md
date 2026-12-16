@@ -603,31 +603,34 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
 - **Функция `rootFrom(snapshot: Snapshot)`**, вызывается в начале каждого теста.
   - Собирает состояние очереди из снапшота и возвращает корневое состояние (`return { queue: queueFeature.reducer(initialQueueState, SocketActions.snapshotReceived({ snapshot })) }`).
 
-- [ ] **`waiting tickets are sorted by priority, then by waiting time`**
+- [x] **`waiting tickets are sorted by priority, then by waiting time`**
   - Снапшот с ожидающими тикетами вперемешку и одним тикетом в работе (`rootFrom(makeSnapshot({ tickets: [makeTicket({ id: 'low', priority: 'low', createdAt: 0 }), makeTicket({ id: 'normal-late', createdAt: 20 }), makeTicket({ id: 'high', priority: 'high', createdAt: 30 }), makeTicket({ id: 'normal-early', createdAt: 10 }), makeTicket({ id: 'busy', status: 'in_progress' })] }))`).
   - Проверить: сначала `high`, потом два `normal` — кто создан раньше, тот раньше, — потом `low`; тикета в работе нет (`queueFeature.selectWaitingTickets(root).map((t) => t.id)` — `['high', 'normal-early', 'normal-late', 'low']`).
-- [ ] **`tickets in progress are sorted by assignment time`**
+- [x] **`tickets in progress are sorted by assignment time`**
   - Снапшот с двумя тикетами в работе и одним ожидающим (`rootFrom(makeSnapshot({ tickets: [makeTicket({ id: 'late', status: 'in_progress', assignedAt: 20 }), makeTicket({ id: 'early', status: 'in_progress', assignedAt: 10 }), makeTicket({ id: 'waiting' })] }))`).
   - Проверить: только тикеты в работе, кто раньше назначен, тот раньше (`queueFeature.selectInProgressTickets(root).map((t) => t.id)` — `['early', 'late']`).
-- [ ] **`each operator comes with its current ticket`**
+- [x] **`each operator comes with its current ticket`**
   - Снапшот: у первого оператора тикет есть, у второго тикета нет, у третьего id тикета, которого нет в store (`rootFrom(makeSnapshot({ tickets: [ticket], operators: [withTicket, idle, broken] }))`, где `ticket = makeTicket({ id: 't-1', status: 'in_progress' })`, `withTicket = makeOperator({ id: 'op-1', status: 'busy', currentTicketId: 't-1' })`, `idle = makeOperator({ id: 'op-2' })`, `broken = makeOperator({ id: 'op-3', currentTicketId: 't-missing' })`).
   - Проверить: каждый оператор со своим тикетом или с `null` (`queueFeature.selectOperatorsWithTickets(root)` — `toEqual([{ operator: withTicket, ticket }, { operator: idle, ticket: null }, { operator: broken, ticket: null }])`).
-- [ ] **`free operators are the online ones`**
+- [x] **`free operators are the online ones`**
   - Снапшот с операторами во всех статусах, `online` — двое (`rootFrom(makeSnapshot({ operators: [makeOperator({ id: 'a' }), makeOperator({ id: 'b' }), makeOperator({ id: 'c', status: 'busy' }), makeOperator({ id: 'd', status: 'break' }), makeOperator({ id: 'e', status: 'offline' })] }))`).
   - Проверить: свободных двое (`queueFeature.selectFreeOperatorCount(root)` — `2`).
-- [ ] **`closed tickets are counted`**
+- [x] **`closed tickets are counted`**
   - Снапшот с двумя закрытыми и одним ожидающим тикетом (`rootFrom(makeSnapshot({ tickets: [makeTicket({ id: 'c-1', status: 'closed' }), makeTicket({ id: 'c-2', status: 'closed' }), makeTicket({ id: 'w-1' })] }))`).
   - Проверить: закрытых два (`queueFeature.selectClosedCount(root)` — `2`).
-- [ ] **`isConnected follows the connection state`**
+- [x] **`isConnected follows the connection state`**
   - (Здесь состояние собирается не из снапшота, а из экшена соединения.)
   - Проверить: в начальном состоянии соединения нет (`queueFeature.selectIsConnected({ queue: initialQueueState })` — `false`).
   - Соединение становится `connected` (`const root = { queue: queueFeature.reducer(initialQueueState, ConnectionActions.stateChanged({ state: 'connected' })) }`).
   - Проверить: соединение есть (`queueFeature.selectIsConnected(root)` — `true`).
-- [ ] **`selectTicketOfOperator returns the operator's ticket`**
-  - Снапшот: у первого оператора тикет есть, у второго нет (`rootFrom(makeSnapshot({ tickets: [ticket], operators: [makeOperator({ id: 'op-1', status: 'busy', currentTicketId: 't-1' }), makeOperator({ id: 'op-2' })] }))`, где `ticket = makeTicket({ id: 't-1', status: 'in_progress' })`).
+  - Соединение рвётся и идёт переподключение (`const reconnecting = { queue: queueFeature.reducer(root.queue, ConnectionActions.stateChanged({ state: 'reconnecting' })) }`).
+  - Проверить: во время переподключения соединения нет — иначе кнопки останутся включёнными (`queueFeature.selectIsConnected(reconnecting)` — `false`).
+- [x] **`selectTicketOfOperator returns the operator's ticket`**
+  - Снапшот: у первого оператора тикет есть, у второго нет, у третьего id тикета, которого нет в store (`rootFrom(makeSnapshot({ tickets: [ticket], operators: [makeOperator({ id: 'op-1', status: 'busy', currentTicketId: 't-1' }), makeOperator({ id: 'op-2' }), makeOperator({ id: 'op-3', currentTicketId: 't-missing' })] }))`, где `ticket = makeTicket({ id: 't-1', status: 'in_progress' })`).
   - Проверить: тикет первого оператора (`selectTicketOfOperator('op-1')(root)` — `toEqual(ticket)`).
   - Проверить: у второго тикета нет (`selectTicketOfOperator('op-2')(root)` — `null`).
   - Проверить: у неизвестного оператора тикета нет (`selectTicketOfOperator('op-x')(root)` — `null`).
+  - Проверить: если тикета нет в store, результат `null`, а не `undefined` (`selectTicketOfOperator('op-3')(root)` — `toBeNull()`).
 
 ### Шаг 6.6. Время ожидания и просрочка — `lib/ticket-timing.spec.ts`
 
