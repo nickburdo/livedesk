@@ -1438,6 +1438,8 @@ export * from './lib/ticket-timing';
 
 **Тесты:** по чеклисту `docs/testing.md`, шаг 6.6, файл `lib/ticket-timing.spec.ts`.
 
+**Выполнено 2026-12-16.** Тесты: 3.
+
 ---
 
 #### 6.7. Токен роли и effect событий сервера.

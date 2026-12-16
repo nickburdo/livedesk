@@ -636,10 +636,10 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
 
 Подготовка не нужна: функции получают тикет и «сейчас» аргументами.
 
-- [ ] **`waitingMs is the time since creation`**
+- [x] **`waitingMs is the time since creation`**
   - Тикет создан в 1000, сейчас 4000 (`waitingMs(makeTicket({ id: 't-1', createdAt: 1000 }), 4000)`).
   - Проверить: ждёт 3000 мс (результат — `3000`).
-- [ ] **`a waiting ticket is overdue only past its threshold`** — таблица из 6 строк (`it.each`):
+- [x] **`a waiting ticket is overdue only past its threshold`** — таблица из 6 строк (`it.each`):
   - строки — по две на приоритет: ровно на пороге и на 1 мс дольше:
     - `{ priority: 'high', waited: 30_000, overdue: false }`, `{ priority: 'high', waited: 30_001, overdue: true }`
     - `{ priority: 'normal', waited: 60_000, overdue: false }`, `{ priority: 'normal', waited: 60_001, overdue: true }`
@@ -647,7 +647,7 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
   - Название теста — `'$priority ticket after $waited ms: overdue $overdue'`.
   - Тикет создан в 0, сейчас — `waited` (`isOverdue(makeTicket({ id: 't-1', priority, createdAt: 0 }), waited)`).
   - Проверить: результат — `overdue`.
-- [ ] **`a ticket in progress is never overdue`**
+- [x] **`a ticket in progress is never overdue`**
   - Тикет в работе ждёт намного дольше любого порога (`isOverdue(makeTicket({ id: 't-1', status: 'in_progress', createdAt: 0 }), 1_000_000)`).
   - Проверить: не просрочен (результат — `false`).
 
