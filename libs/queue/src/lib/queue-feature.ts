@@ -6,7 +6,11 @@ import {
   ticketsAdapter,
 } from './queue-state';
 import { createFeature, createReducer, on } from '@ngrx/store';
-import { SocketActions } from './queue-actions';
+import {
+  ConnectionActions,
+  NotificationActions,
+  SocketActions,
+} from './queue-actions';
 
 const CLOSED_TICKET_LIMIT = 200;
 
@@ -72,6 +76,17 @@ export const queueFeature = createFeature({
     on(SocketActions.commandRejected, (state, { rejection }) => ({
       ...state,
       lastRejection: rejection,
+    })),
+
+    on(ConnectionActions.stateChanged, (state, { state: connectionState }) => ({
+      ...state,
+      connectionState,
+      synced: connectionState === 'connected' && state.synced,
+    })),
+
+    on(NotificationActions.rejectionDismissed, (state) => ({
+      ...state,
+      lastRejection: null,
     })),
   ),
 });

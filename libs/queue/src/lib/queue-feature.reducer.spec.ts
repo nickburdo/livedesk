@@ -6,7 +6,11 @@ import {
   makeSnapshot,
   makeTicket,
 } from './testing/queue-fixtures';
-import { SocketActions } from './queue-actions';
+import {
+  ConnectionActions,
+  NotificationActions,
+  SocketActions,
+} from './queue-actions';
 
 describe('queueFeature reducer', () => {
   function reduce(...actions: Action[]): QueueState {
@@ -149,6 +153,47 @@ describe('queueFeature reducer', () => {
       const state = reduce(SocketActions.commandRejected({ rejection }));
 
       expect(state.lastRejection).toEqual(rejection);
+    });
+  });
+
+  suite('Connection and rejection', () => {
+    it('a connection change is stored', () => {
+      const state = reduce(
+        ConnectionActions.stateChanged({ state: 'reconnecting' }),
+      );
+
+      expect(state.connectionState).toBe('reconnecting');
+    });
+
+    it('losing the connection clears synced', () => {
+      const state = reduce(
+        ConnectionActions.stateChanged({ state: 'connected' }),
+        SocketActions.snapshotReceived({ snapshot: makeSnapshot({}) }),
+        ConnectionActions.stateChanged({ state: 'reconnecting' }),
+      );
+
+      expect(state.synced).toBeFalsy();
+    });
+
+    it('reconnecting alone does not set synced', () => {
+      const state = reduce(
+        SocketActions.snapshotReceived({ snapshot: makeSnapshot({}) }),
+        ConnectionActions.stateChanged({ state: 'reconnecting' }),
+        ConnectionActions.stateChanged({ state: 'connected' }),
+      );
+
+      expect(state.synced).toBeFalsy();
+    });
+
+    it('dismissing clears the rejection', () => {
+      const state = reduce(
+        SocketActions.commandRejected({
+          rejection: { command: 'ticket.close', reason: 'ticket-not-found' },
+        }),
+        NotificationActions.rejectionDismissed(),
+      );
+
+      expect(state.lastRejection).toBeNull();
     });
   });
 });

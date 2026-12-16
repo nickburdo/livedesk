@@ -581,16 +581,16 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
 
 #### Шаг 6.4. Соединение и отказ
 
-- [ ] **`a connection change is stored`**
+- [x] **`a connection change is stored`**
   - Соединение переходит в `reconnecting` (`reduce(ConnectionActions.stateChanged({ state: 'reconnecting' }))`).
   - Проверить: состояние в store (`state.connectionState` — `'reconnecting'`).
-- [ ] **`losing the connection clears synced`**
+- [x] **`losing the connection clears synced`**
   - Соединение есть, приходит снапшот, потом связь обрывается (`reduce(ConnectionActions.stateChanged({ state: 'connected' }), SocketActions.snapshotReceived({ snapshot: makeSnapshot() }), ConnectionActions.stateChanged({ state: 'reconnecting' }))`).
   - Проверить: признак снят (`state.synced` — `false`).
-- [ ] **`reconnecting alone does not set synced`**
+- [x] **`reconnecting alone does not set synced`**
   - Снапшот, обрыв, новое подключение — без нового снапшота (`reduce(SocketActions.snapshotReceived({ snapshot: makeSnapshot() }), ConnectionActions.stateChanged({ state: 'reconnecting' }), ConnectionActions.stateChanged({ state: 'connected' }))`).
   - Проверить: признака нет, пока не придёт новый снапшот (`state.synced` — `false`).
-- [ ] **`dismissing clears the rejection`**
+- [x] **`dismissing clears the rejection`**
   - Приходит отказ, юзер закрывает сообщение (`reduce(SocketActions.commandRejected({ rejection: { command: 'ticket.close', reason: 'ticket-not-found' } }), NotificationActions.rejectionDismissed())`).
   - Проверить: отказа нет (`state.lastRejection` — `null`).
 

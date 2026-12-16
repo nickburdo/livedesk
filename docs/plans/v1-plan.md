@@ -1321,6 +1321,8 @@ export { queueFeature } from './lib/queue-feature';
 
 **Тесты:** по чеклисту `docs/testing.md`, шаг 6.4, тот же файл.
 
+**Выполнено 2026-12-16.** Тесты: 4.
+
 ---
 
 #### 6.5. Selectors.
