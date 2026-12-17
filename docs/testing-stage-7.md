@@ -214,10 +214,10 @@ class Host {
 
 **Подготовка.** Функция `prepare(operator: Operator, ticket: Ticket | null)`, асинхронная: компонент, входы `operator` и `ticket`, `await fixture.whenStable()`, возвращает `host`.
 
-- [ ] **`shows the name, status and current ticket`**
+- [x] **`shows the name, status and current ticket`**
   - Занятый оператор «Bob» с тикетом клиента «Ada» (`await prepare(makeOperator({ id: 'op-1', name: 'Bob', status: 'busy' }), makeTicket({ id: 't-1', customerName: 'Ada' }))`).
   - Проверить: всё в строке (`host.textContent` содержит `'Bob'`, `'Busy'`, `'Ada'`).
-- [ ] **`without a ticket shows a dash`**
+- [x] **`without a ticket shows a dash`**
   - Свободный оператор без тикета (`await prepare(makeOperator({ id: 'op-1' }), null)`).
   - Проверить: вместо тикета прочерк (`host.textContent` — `toContain('—')`).
 
