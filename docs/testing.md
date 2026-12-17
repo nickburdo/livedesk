@@ -701,7 +701,7 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
 
 #### Effect `connectionState`
 
-- [ ] **`every connection change becomes an action`**
+- [x] **`every connection change becomes an action`**
   - Массив экшенов effect (`const dispatched: Action[] = []`).
   - Effect запускается в контексте внедрения (`TestBed.runInInjectionContext(() => connectionState(transport)).subscribe((action) => dispatched.push(action))`).
   - Angular выполняет effects (`TestBed.tick()`).
@@ -713,17 +713,17 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
 
 В этих тестах effect запускается так: `syncOnConnect(actions$, transport, role).subscribe()`.
 
-- [ ] **`connecting sends identify, then a snapshot request`**
+- [x] **`connecting sends identify, then a snapshot request`**
   - Юзер вошёл как оператор (`role.set(OPERATOR)`).
   - Effect запускается, соединение становится `connected` (`connectionBecomes('connected')`).
   - Проверить: сначала `session.identify` с ролью, потом запрос снапшота (`send.mock.calls` — `toEqual([[{ event: 'session.identify', data: OPERATOR }], [SNAPSHOT_REQUEST]])`).
-- [ ] **`without a role only the snapshot is requested`**
+- [x] **`without a role only the snapshot is requested`**
   - Роль не выбрана; effect запускается, соединение становится `connected` (`connectionBecomes('connected')`).
   - Проверить: ушёл только запрос снапшота (`send.mock.calls` — `toEqual([[SNAPSHOT_REQUEST]])`).
-- [ ] **`every reconnect requests a snapshot again`**
+- [x] **`every reconnect requests a snapshot again`**
   - Effect запускается; подключение, обрыв, снова подключение (`connectionBecomes('connected')`, `connectionBecomes('reconnecting')`, `connectionBecomes('connected')`).
   - Проверить: снапшот запрошен два раза (`send` вызван два раза, оба раза с `SNAPSHOT_REQUEST`).
-- [ ] **`other states send nothing`**
+- [x] **`other states send nothing`**
   - Effect запускается; соединение переходит в `reconnecting`, потом в `offline` (`connectionBecomes('reconnecting')`, `connectionBecomes('offline')`).
   - Проверить: команд нет (`send` не вызван).
 
@@ -731,20 +731,20 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
 
 В этих тестах effect запускается так: `TestBed.runInInjectionContext(() => identifyOnRoleChange(transport, role)).subscribe()`.
 
-- [ ] **`choosing a role while connected sends identify`**
+- [x] **`choosing a role while connected sends identify`**
   - Соединение есть (`state.set('connected')`).
   - Effect запускается, Angular выполняет effects: роли ещё нет, ничего не уходит (`TestBed.tick()`).
   - Юзер выбирает роль, Angular выполняет effects (`role.set(SUPERVISOR)`, `TestBed.tick()`).
   - Проверить: ушёл `session.identify` с ролью (`send` — `toHaveBeenCalledExactlyOnceWith({ event: 'session.identify', data: SUPERVISOR })`).
-- [ ] **`changing the role sends identify again`**
+- [x] **`changing the role sends identify again`**
   - Соединение есть; effect запускается, Angular выполняет effects (`state.set('connected')`, `TestBed.tick()`).
   - Юзер входит супервайзером, потом меняет роль на оператора; после каждого шага Angular выполняет effects (`role.set(SUPERVISOR)`, `TestBed.tick()`, `role.set(OPERATOR)`, `TestBed.tick()`).
   - Проверить: два `session.identify`, последний — с ролью оператора (`send` вызван два раза; `send` — `toHaveBeenLastCalledWith({ event: 'session.identify', data: OPERATOR })`).
-- [ ] **`choosing a role without a connection sends nothing`**
+- [x] **`choosing a role without a connection sends nothing`**
   - Соединения нет (состояние `offline` из `prepare`); effect запускается, Angular выполняет effects (`TestBed.tick()`).
   - Юзер выбирает роль, Angular выполняет effects (`role.set(SUPERVISOR)`, `TestBed.tick()`).
   - Проверить: команд нет (`send` не вызван).
-- [ ] **`signing out sends nothing`**
+- [x] **`signing out sends nothing`**
   - (Роль выбрана до запуска effect: первое значение уходит сразу, это поведение из плана 6.8.)
   - Соединение есть, юзер уже вошёл (`state.set('connected')`, `role.set(SUPERVISOR)`).
   - Effect запускается, Angular выполняет effects (`TestBed.tick()`).

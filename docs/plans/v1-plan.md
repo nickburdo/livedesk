@@ -1554,18 +1554,28 @@ export const syncOnConnect = createEffect(
 ```ts
 export const identifyOnRoleChange = createEffect(
   (transport = inject(SocketTransport), role = inject(CURRENT_ROLE)) =>
-    toObservable(role).pipe(...),
+    toObservable(role).pipe(
+      filter(
+        (current): current is SessionRole =>
+          current !== null && transport.state() === 'connected',
+      ),
+      tap((current) => {
+        transport.send({ event: 'session.identify', data: current });
+      }),
+    ),
   { functional: true, dispatch: false },
 );
 ```
 
-Поток:
-- `filter`: роль не `null` и `transport.state()` — `connected`
-- `tap`: `transport.send({ event: 'session.identify', data: <роль> })`
+`role` — сигнал, а `current` — его значение, которое выдаёт поток. Роль берётся из `current`: в `data` нужно значение, а не сигнал.
+
+`filter` записан как проверка типа (`current is SessionRole`, `SessionRole` из `@livedesk/models`). Обычный `filter` тип не сужает, и в `tap` `current` осталось бы `SessionRole | null`: TypeScript не примет его в `session.identify`.
 
 Первое значение поток выдаёт сразу после запуска. Если в этот момент соединение уже есть, `session.identify` уйдёт и от `syncOnConnect`, и отсюда: повторный `session.identify` безвреден (`docs/messages.md`, раздел 3).
 
 **Тесты:** по чеклисту `docs/testing.md`, шаг 6.8, файл `lib/connection-effects.spec.ts`.
+
+**Выполнено 2026-12-17.** Тесты: 9.
 
 ---
 
