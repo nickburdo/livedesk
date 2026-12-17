@@ -1,0 +1,50 @@
+// Design tokens for LiveDesk. Components and pages use only these values,
+// never raw colors or sizes. See docs/plans/v1-stage-7.md, step 7.2.
+:root {
+  // Base colors
+  --color-canvas: #e9edf2; // page background
+  --color-surface: #ffffff; // cards, panels
+  --color-ink: #1b2430; // main text
+  --color-ink-muted: #5b6676; // secondary text
+  --color-line: #cdd4dd; // borders and dividers
+  --color-accent: #1d5fd1; // primary buttons, focus ring, busy
+
+  // Signal colors
+  --color-signal-ok: #17895a; // online, connected
+  --color-signal-warn: #c27a00; // break, reconnecting, fuse above 75%
+  --color-signal-alert: #c9372c; // high priority, overdue, rejection
+  --color-signal-idle: #8792a2; // offline, low priority
+
+  // Statuses and priorities
+  --color-status-online: var(--color-signal-ok);
+  --color-status-busy: var(--color-accent);
+  --color-status-break: var(--color-signal-warn);
+  --color-status-offline: var(--color-signal-idle);
+  --color-priority-high: var(--color-signal-alert);
+  --color-priority-normal: var(--color-accent);
+  --color-priority-low: var(--color-signal-idle);
+
+  // Typography
+  --font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-size-s: 0.8125rem; // 13px: badges, meta
+  --font-size-m: 0.9375rem; // 15px: body
+  --font-size-l: 1.125rem; // 18px: section titles
+  --font-size-xl: 1.5rem; // 24px: page title
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-bold: 600;
+  --line-height: 1.45;
+
+  // Spacing, radii, lines
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius-s: 4px; // badges, buttons
+  --radius-m: 8px; // cards, panels
+  --border: 1px solid var(--color-line);
+  --focus-ring: 2px solid var(--color-accent);
+  --content-max-width: 1300px; // page content and header width
+}
