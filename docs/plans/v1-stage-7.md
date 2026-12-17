@@ -657,6 +657,8 @@ export * from './lib/ticket-card/ticket-card';
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.12, файл `lib/ticket-card/ticket-card.spec.ts`.
 
+**Выполнено 2026-12-17.** Тесты: 9.
+
 ---
 
 ## 7.13. Строка оператора.

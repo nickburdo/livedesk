@@ -1,0 +1,14 @@
+<article class="card" [class.overdue]="overdue()">
+  @if (fuse() !== null) {
+  <div class="fuse" [class.warn]="fuseWarn()" [style.--fuse]="fuse()"></div>
+  }
+  <div class="title">
+    <span class="name">{{ ticket().customerName }}</span>
+    <ld-priority-badge [priority]="ticket().priority" />
+  </div>
+  <div class="meta">
+    <span>{{ channelLabel() }}</span>
+    <span class="ld-numeric">{{ elapsedLabel() }} {{ elapsed() }}</span>
+  </div>
+  <div class="actions"><ng-content /></div>
+</article>

@@ -182,31 +182,31 @@ class Host {
 }
 ```
 
-- [ ] **`shows the customer, channel, priority and waiting time`**
+- [x] **`shows the customer, channel, priority and waiting time`**
   - Ожидающий тикет: клиент «Ada», звонок, высокий приоритет; ждёт 65 секунд (`await prepare(makeTicket({ id: 't-1', customerName: 'Ada', channel: 'call', priority: 'high' }), 65_000)`).
   - Проверить: всё на карточке (`host.textContent` содержит `'Ada'`, `'Call'`, `'High'`, `'Waiting 1:05'`).
-- [ ] **`a ticket in progress shows time in work and no fuse`**
+- [x] **`a ticket in progress shows time in work and no fuse`**
   - Тикет в работе 30 секунд (`await prepare(makeTicket({ id: 't-1', status: 'in_progress' }), 30_000)`).
   - Проверить: подпись времени (`host.textContent` — `toContain('In progress 0:30')`).
   - Проверить: запала нет (`fuse()` — `toBeNull()`).
-- [ ] **`the fuse shows the share of the SLA threshold`**
+- [x] **`the fuse shows the share of the SLA threshold`**
   - Тикет с приоритетом `normal` ждёт 30 секунд (`await prepare(makeTicket({ id: 't-1', priority: 'normal' }), 30_000)`).
-  - Проверить: запал на половине (`fuse()!.style.getPropertyValue('--fuse')` — `'0.5'`).
-- [ ] **`the fuse turns yellow from 75%`** — таблица из 2 строк (`it.each`):
+  - Проверить: запал на половине (`fuse()?.style.getPropertyValue('--fuse')` — `'0.5'`).
+- [x] **`the fuse turns yellow from 75%`** — таблица из 2 строк (`it.each`):
   - строки: `{ elapsedMs: 44_999, warn: false }`, `{ elapsedMs: 45_000, warn: true }`
   - Название теста — `'$elapsedMs ms: warn is $warn'`.
   - Тикет с приоритетом `normal` ждёт время строки (`await prepare(makeTicket({ id: 't-1', priority: 'normal' }), elapsedMs)`).
-  - Проверить: цвет запала (`fuse()!.classList.contains('warn')` — `warn`).
-- [ ] **`the fuse stops at full`**
+  - Проверить: цвет запала (`fuse()?.classList.contains('warn')` — `warn`).
+- [x] **`the fuse stops at full`**
   - Тикет с приоритетом `normal` ждёт вдвое дольше порога (`await prepare(makeTicket({ id: 't-1', priority: 'normal' }), 120_000)`).
-  - Проверить: запал полный, не больше (`fuse()!.style.getPropertyValue('--fuse')` — `'1'`).
-- [ ] **`an overdue ticket is highlighted`**
+  - Проверить: запал полный, не больше (`fuse()?.style.getPropertyValue('--fuse')` — `'1'`).
+- [x] **`an overdue ticket is highlighted`**
   - Просроченный тикет (`await prepare(makeTicket({ id: 't-1' }), 0, true)`).
-  - Проверить: карточка подсвечена (`host.querySelector('.card')!.classList.contains('overdue')` — `true`).
-- [ ] **`a ticket on time is not highlighted`**
+  - Проверить: карточка подсвечена (`host.querySelector('.card')?.classList.contains('overdue')` — `true`).
+- [x] **`a ticket on time is not highlighted`**
   - Тикет без просрочки (`await prepare(makeTicket({ id: 't-1' }), 0, false)`).
-  - Проверить: подсветки нет (`classList.contains('overdue')` — `false`).
-- [ ] **`actions go inside the card`**
+  - Проверить: подсветки нет (`host.querySelector('.card')?.classList.contains('overdue')` — `false`).
+- [x] **`actions go inside the card`**
   - Обёртка с кнопкой создаётся (`const fixture = TestBed.createComponent(Host)`, `await fixture.whenStable()`).
   - Проверить: кнопка в месте для действий (`fixture.nativeElement.querySelector('.actions button')?.textContent` — `'Act'`).
 

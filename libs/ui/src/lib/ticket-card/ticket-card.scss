@@ -1,0 +1,66 @@
+:host {
+  display: block;
+}
+
+.card {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-m);
+}
+
+.title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.name {
+  font-weight: var(--font-weight-medium);
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-ink-muted);
+  font-size: var(--font-size-s);
+}
+
+// Grows from the bottom up as the ticket approaches its SLA threshold
+.fuse {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 4px;
+  height: calc(var(--fuse) * 100%);
+  background: var(--color-signal-ok);
+  transition: height 1s linear;
+
+  &.warn {
+    background: var(--color-signal-warn);
+  }
+}
+
+.card.overdue {
+  border-color: var(--color-signal-alert);
+
+  .fuse {
+    background: var(--color-signal-alert);
+  }
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+
+  &:empty {
+    display: none;
+  }
+}
