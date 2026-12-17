@@ -574,6 +574,8 @@ export * from './lib/format-duration';
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.11, файл `lib/format-duration.spec.ts`.
 
+**Выполнено 2026-12-17.** Тесты: 7.
+
 ---
 
 ## 7.12. Карточка тикета.
