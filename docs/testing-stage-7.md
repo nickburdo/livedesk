@@ -128,7 +128,7 @@
 
 #### `priority-badge.spec.ts`
 
-- [ ] **`each priority shows its label`** — таблица из 3 строк (`it.each`):
+- [x] **`each priority shows its label`** — таблица из 3 строк (`it.each`):
   - строки: `{ priority: 'high', label: 'High' }`, `{ priority: 'normal', label: 'Normal' }`, `{ priority: 'low', label: 'Low' }`
   - Название теста — `'$priority shows $label'`.
   - Проверить: текст (`host.textContent?.trim()` — `label`).
@@ -136,7 +136,7 @@
 
 #### `status-badge.spec.ts`
 
-- [ ] **`each status shows its label`** — таблица из 4 строк (`it.each`):
+- [x] **`each status shows its label`** — таблица из 4 строк (`it.each`):
   - строки: `{ status: 'online', label: 'Online' }`, `{ status: 'busy', label: 'Busy' }`, `{ status: 'break', label: 'On break' }`, `{ status: 'offline', label: 'Offline' }`
   - Название теста — `'$status shows $label'`.
   - Проверить: текст (`host.textContent?.trim()` — `label`).

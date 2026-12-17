@@ -1,0 +1,20 @@
+:host {
+  display: inline-block;
+  padding: 0 var(--space-1);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-s);
+  font-size: var(--font-size-s);
+  font-weight: var(--font-weight-medium);
+}
+
+:host([data-priority='high']) {
+  color: var(--color-priority-high);
+}
+
+:host([data-priority='normal']) {
+  color: var(--color-priority-normal);
+}
+
+:host([data-priority='low']) {
+  color: var(--color-priority-low);
+}

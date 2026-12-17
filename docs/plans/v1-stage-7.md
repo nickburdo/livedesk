@@ -544,6 +544,8 @@ export * from './lib/status-badge/status-badge';
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.10, файлы `lib/priority-badge/priority-badge.spec.ts` и `lib/status-badge/status-badge.spec.ts`.
 
+**Выполнено 2026-12-17.** Тесты: 7.
+
 ---
 
 ## 7.11. Формат длительности.

@@ -1,1 +1,5 @@
 export * from './lib/connection-indicator/connection-indicator';
+
+export * from './lib/priority-badge/priority-badge';
+
+export * from './lib/status-badge/status-badge';
