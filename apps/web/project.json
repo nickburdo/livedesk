@@ -26,6 +26,7 @@
           "node_modules/@fontsource/ibm-plex-sans/500.css",
           "node_modules/@fontsource/ibm-plex-sans/600.css",
           "libs/ui/src/styles/tokens.scss",
+          "libs/ui/src/styles/base.scss",
           "apps/web/src/styles.scss"
         ]
       },

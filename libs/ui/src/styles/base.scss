@@ -1,0 +1,74 @@
+// Base element styles for the whole app. Uses only design tokens (tokens.scss).
+// See docs/plans/v1-stage-7.md, step 7.3.
+body {
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-family);
+  font-size: var(--font-size-m);
+  line-height: var(--line-height);
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-weight: var(--font-weight-bold);
+}
+
+h1 {
+  font-size: var(--font-size-xl);
+}
+
+h2 {
+  font-size: var(--font-size-l);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.ld-button {
+  display: inline-block;
+  padding: var(--space-1) var(--space-3);
+  border: var(--border);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.ld-button--primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #fff;
+}
+
+.ld-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+// Timers and counters: digits of equal width, so numbers do not jump
+.ld-numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+// Page content centered, not wider than --content-max-width
+.ld-container {
+  box-sizing: border-box;
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+}
