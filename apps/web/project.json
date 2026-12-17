@@ -43,6 +43,14 @@
           "optimization": false,
           "extractLicenses": false,
           "sourceMap": true
+        },
+        "server": {
+          "fileReplacements": [
+            {
+              "replace": "apps/web/src/environments/environment.ts",
+              "with": "apps/web/src/environments/environment.server.ts"
+            }
+          ]
         }
       }
     },
@@ -59,6 +67,9 @@
         },
         "development": {
           "buildTarget": "web:build:development"
+        },
+        "server": {
+          "buildTarget": "web:build:development,server"
         }
       }
     },
