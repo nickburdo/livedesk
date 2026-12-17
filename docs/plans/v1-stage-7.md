@@ -258,6 +258,8 @@ export class SessionService {
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.4, файл `app/session/session.service.spec.ts`.
 
+**Выполнено 2026-12-17.** Тесты: 5.
+
 ---
 
 ## 7.5. Источник «текущее время».

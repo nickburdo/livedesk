@@ -25,18 +25,18 @@
 - Константа роли (`const OPERATOR_ROLE: SessionRole = { role: 'operator', operatorId: 'op-1' }`).
 - Создание сервиса — в каждом тесте, после записи в localStorage (`const service = TestBed.inject(SessionService)`).
 
-- [ ] **`starts without a role when nothing is stored`**
+- [x] **`starts without a role when nothing is stored`**
   - Сервис создаётся (`TestBed.inject(SessionService)`).
   - Проверить: роли нет (`service.role()` — `toBeNull()`).
-- [ ] **`signIn sets the role and stores it`**
+- [x] **`signIn sets the role and stores it`**
   - Сервис создаётся, юзер входит оператором (`service.signIn(OPERATOR_ROLE)`).
   - Проверить: роль в сигнале (`service.role()` — `toEqual(OPERATOR_ROLE)`).
-  - Проверить: роль в localStorage (`JSON.parse(localStorage.getItem(KEY)!)` — `toEqual(OPERATOR_ROLE)`).
-- [ ] **`a stored role is restored on start`**
+  - Проверить: роль в localStorage (`localStorage.getItem(KEY)` — `toBe(JSON.stringify(OPERATOR_ROLE))`).
+- [x] **`a stored role is restored on start`**
   - В localStorage уже есть роль, как после прошлого входа (`localStorage.setItem(KEY, JSON.stringify(OPERATOR_ROLE))`).
   - Сервис создаётся (`TestBed.inject(SessionService)`).
   - Проверить: роль восстановлена (`service.role()` — `toEqual(OPERATOR_ROLE)`).
-- [ ] **`a broken record is removed`** — таблица из 2 строк (`it.each`):
+- [x] **`a broken record is removed`** — таблица из 2 строк (`it.each`):
   - строки (имя и запись в localStorage):
     - `{ name: 'not JSON', stored: '{oops' }`
     - `{ name: 'wrong shape', stored: JSON.stringify({ role: 'operator' }) }` — роль оператора без `operatorId`, всё остальное как у правильной
