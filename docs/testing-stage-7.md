@@ -85,10 +85,10 @@
 3. Роутер (`const router = TestBed.inject(Router)`).
 4. Возвращает `{ result, router }`.
 
-- [ ] **`lets a signed-in user through`**
+- [x] **`lets a signed-in user through`**
   - Юзер вошёл супервайзером (`prepare({ role: 'supervisor' })`).
   - Проверить: guard пропускает (`result` — `toBe(true)`).
-- [ ] **`sends a user without a role to login`**
+- [x] **`sends a user without a role to login`**
   - Роли нет (`prepare(null)`).
   - Проверить: guard ведёт на экран входа (`result` — экземпляр `UrlTree`, `router.serializeUrl(result as UrlTree)` — `'/login'`).
 

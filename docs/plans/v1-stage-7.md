@@ -376,6 +376,8 @@ export const sessionGuard: CanActivateFn = () =>
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.7, файл `app/session/session.guard.spec.ts`.
 
+**Выполнено 2026-12-17.** Тесты: 2.
+
 ---
 
 ## 7.8. Тестовые данные моделей — для других проектов.
