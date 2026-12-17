@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LiveDesk — mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  /* ---- tokens.scss (plan step 7.2) ---- */
+  :root {
+    --color-canvas: #e9edf2;
+    --color-surface: #ffffff;
+    --color-ink: #1b2430;
+    --color-ink-muted: #5b6676;
+    --color-line: #cdd4dd;
+    --color-accent: #1d5fd1;
+
+    --color-signal-ok: #17895a;
+    --color-signal-warn: #c27a00;
+    --color-signal-alert: #c9372c;
+    --color-signal-idle: #8792a2;
+
+    --color-status-online: var(--color-signal-ok);
+    --color-status-busy: var(--color-accent);
+    --color-status-break: var(--color-signal-warn);
+    --color-status-offline: var(--color-signal-idle);
+    --color-priority-high: var(--color-signal-alert);
+    --color-priority-normal: var(--color-accent);
+    --color-priority-low: var(--color-signal-idle);
+
+    --font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    --font-size-s: 0.8125rem;
+    --font-size-m: 0.9375rem;
+    --font-size-l: 1.125rem;
+    --font-size-xl: 1.5rem;
+    --font-weight-regular: 400;
+    --font-weight-medium: 500;
+    --font-weight-bold: 600;
+    --line-height: 1.45;
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --radius-s: 4px;
+    --radius-m: 8px;
+    --border: 1px solid var(--color-line);
+    --focus-ring: 2px solid var(--color-accent);
+    --content-max-width: 1300px;
+  }
+
+  /* ---- base.scss (plan step 7.3) ---- */
+  body {
+    margin: 0;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-family);
+    font-size: var(--font-size-m);
+    line-height: var(--line-height);
+  }
+  h1, h2 { margin: 0; font-weight: var(--font-weight-bold); }
+  h1 { font-size: var(--font-size-xl); }
+  h2 { font-size: var(--font-size-l); }
+  button { font: inherit; cursor: pointer; }
+  .ld-button {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    border: var(--border);
+    border-radius: var(--radius-s);
+    padding: var(--space-1) var(--space-3);
+    text-decoration: none;
+    display: inline-block;
+  }
+  .ld-button--primary {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: #fff;
+  }
+  .ld-button:disabled { opacity: 0.45; cursor: not-allowed; }
+  :focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+  .ld-numeric { font-variant-numeric: tabular-nums; }
+  .ld-container { max-width: var(--content-max-width); margin: 0 auto; box-sizing: border-box; }
+
+  /* ---- mockup chrome (not part of the app) ---- */
+  .mock-bar {
+    display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center;
+    padding: var(--space-2) var(--space-6);
+    background: var(--color-ink); color: #fff; font-size: var(--font-size-s);
+  }
+  .mock-bar strong { margin-right: var(--space-3); }
+  .mock-bar button {
+    background: transparent; color: #fff; border: 1px solid #ffffff55;
+    border-radius: var(--radius-s); padding: 2px var(--space-2);
+  }
+  .mock-bar button[aria-pressed="true"] { background: #fff; color: var(--color-ink); }
+  .mock-bar .sep { width: 1px; height: 18px; background: #ffffff44; margin: 0 var(--space-2); }
+  [hidden] { display: none !important; }
+
+  /* ---- connection indicator (7.9) ---- */
+  .indicator { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-s); }
+  .lamp { width: 8px; height: 8px; border-radius: 50%; background: var(--color-signal-idle); }
+  .lamp[data-state="connected"] { background: var(--color-signal-ok); }
+  .lamp[data-state="reconnecting"] { background: var(--color-signal-warn); animation: blink 1s infinite alternate; }
+  @keyframes blink { from { opacity: 1; } to { opacity: 0.3; } }
+
+  /* ---- badges (7.10) ---- */
+  .badge {
+    display: inline-block; font-size: var(--font-size-s); font-weight: var(--font-weight-medium);
+    padding: 0 var(--space-1); border-radius: var(--radius-s); border: 1px solid currentColor;
+    line-height: 1.5;
+  }
+  .badge[data-priority="high"] { color: var(--color-priority-high); }
+  .badge[data-priority="normal"] { color: var(--color-priority-normal); }
+  .badge[data-priority="low"] { color: var(--color-priority-low); }
+  .badge[data-status="online"] { color: var(--color-status-online); }
+  .badge[data-status="busy"] { color: var(--color-status-busy); }
+  .badge[data-status="break"] { color: var(--color-status-break); }
+  .badge[data-status="offline"] { color: var(--color-status-offline); }
+
+  /* ---- ticket card (7.12) ---- */
+  .card {
+    position: relative; overflow: hidden;
+    background: var(--color-surface); border: var(--border); border-radius: var(--radius-m);
+    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+    display: grid; gap: var(--space-1);
+  }
+  .card .title { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+  .card .name { font-weight: var(--font-weight-medium); }
+  .card .meta { display: flex; justify-content: space-between; color: var(--color-ink-muted); font-size: var(--font-size-s); }
+  .fuse {
+    position: absolute; left: 0; bottom: 0; width: 4px;
+    height: calc(var(--fuse) * 100%);
+    background: var(--color-signal-ok);
+    transition: height 1s linear;
+  }
+  .fuse.warn { background: var(--color-signal-warn); }
+  .card.overdue { border-color: var(--color-signal-alert); }
+  .card.overdue .fuse { background: var(--color-signal-alert); }
+  .card .actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-1); position: relative; }
+  .card .actions:empty { display: none; }
+
+  /* ---- assign menu (7.16) ---- */
+  .menu {
+    position: absolute; right: 0; top: calc(100% + 4px); z-index: 10;
+    background: var(--color-surface); border: var(--border); border-radius: var(--radius-m);
+    padding: var(--space-1); min-width: 160px;
+  }
+  .menu button {
+    display: block; width: 100%; text-align: left; border: 0; background: none;
+    padding: var(--space-2); border-radius: var(--radius-s);
+  }
+  .menu button:hover, .menu button:focus-visible { background: var(--color-canvas); }
+  .menu .empty { margin: 0; padding: var(--space-2); color: var(--color-ink-muted); }
+
+  /* ---- switches (7.14, 7.15) ---- */
+  .switch { display: inline-flex; }
+  .switch .ld-button { border-radius: 0; }
+  .switch .ld-button + .ld-button { margin-left: -1px; }
+  .switch .ld-button:first-child { border-radius: var(--radius-s) 0 0 var(--radius-s); }
+  .switch .ld-button:last-child { border-radius: 0 var(--radius-s) var(--radius-s) 0; }
+  .switch .ld-button[aria-pressed="true"] { background: var(--color-ink); border-color: var(--color-ink); color: #fff; }
+  .hint { margin: var(--space-1) 0 0; color: var(--color-ink-muted); font-size: var(--font-size-s); }
+
+  /* ---- operator row (7.13) ---- */
+  .row {
+    display: grid; grid-template-columns: 1fr auto 1fr; gap: var(--space-2); align-items: center;
+    padding: var(--space-2) 0; border-bottom: var(--border);
+  }
+  .row .ticket { color: var(--color-ink-muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ---- header (7.19) ---- */
+  .header { position: sticky; top: 0; z-index: 20; background: var(--color-surface); border-bottom: var(--border); }
+  .header .ld-container {
+    display: flex; align-items: center; gap: var(--space-4);
+    padding: var(--space-3) var(--space-6);
+  }
+  .header .brand { font-weight: var(--font-weight-bold); }
+  .header .who { color: var(--color-ink-muted); }
+  .header .switch-user { margin-left: auto; }
+
+  /* ---- queue page (7.20–7.22) ---- */
+  .toolbar { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-6) 0; }
+  .board {
+    display: grid; grid-template-columns: 1fr 1fr 320px; gap: var(--space-6);
+    padding: var(--space-6); align-items: start;
+  }
+  .column { display: grid; gap: var(--space-2); }
+  .column h2 { display: flex; gap: var(--space-2); align-items: baseline; }
+  .column h2 .count { color: var(--color-ink-muted); font-weight: var(--font-weight-regular); }
+  .empty-note { color: var(--color-ink-muted); margin: 0; }
+  .panel { background: var(--color-surface); border: var(--border); border-radius: var(--radius-m); padding: var(--space-4); }
+  .panel .closed { margin: var(--space-3) 0 0; color: var(--color-ink-muted); }
+  .desk {
+    margin: var(--space-6) var(--space-6) 0; max-width: 480px;
+    display: grid; gap: var(--space-3);
+  }
+  @media (max-width: 1024px) {
+    .board { grid-template-columns: 1fr 1fr; }
+    .board > aside { grid-column: 1 / -1; }
+  }
+  @media (max-width: 720px) {
+    .board { grid-template-columns: 1fr; }
+  }
+
+  /* ---- login page (7.18) ---- */
+  .login { max-width: 480px; margin: var(--space-8) auto; padding: 0 var(--space-6); display: grid; gap: var(--space-4); }
+  .login .operators { display: grid; gap: var(--space-2); }
+  .login .operators .ld-button { display: flex; justify-content: space-between; align-items: center; padding: var(--space-2) var(--space-3); }
+  .login .supervisor { justify-self: start; }
+
+  /* ---- rejection banner (7.17) ---- */
+  .banner {
+    position: fixed; bottom: var(--space-6); left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: var(--space-4);
+    background: var(--color-surface); border: var(--border); border-left: 4px solid var(--color-signal-alert);
+    border-radius: var(--radius-m); padding: var(--space-3);
+  }
+  .banner p { margin: 0; }
+</style>
+</head>
+<body>
+
+<div class="mock-bar" role="toolbar" aria-label="Mockup controls">
+  <strong>Mockup</strong>
+  <button data-view="login">Login</button>
+  <button data-view="supervisor" aria-pressed="true">Queue · supervisor</button>
+  <button data-view="operator">Queue · operator</button>
+  <span class="sep"></span>
+  <button id="toggle-connection">Drop connection</button>
+  <button id="toggle-rejection">Show rejection</button>
+</div>
+
+<!-- Login -->
+<main class="login" id="view-login" hidden>
+  <h1>Who’s at the desk?</h1>
+  <button class="ld-button ld-button--primary supervisor">Supervisor</button>
+  <h2>Operators</h2>
+  <div class="operators" id="login-operators"></div>
+</main>
+
+<!-- Queue -->
+<div id="view-queue">
+  <header class="header">
+   <div class="ld-container">
+    <span class="brand">LiveDesk</span>
+    <span class="who" id="who">Supervisor</span>
+    <span class="indicator" role="status"><span class="lamp" id="lamp" data-state="connected"></span><span id="lamp-label">Connected</span></span>
+    <a class="ld-button switch-user" href="#" data-view-link="login">Switch user</a>
+   </div>
+  </header>
+
+  <div class="ld-container">
+
+  <div class="toolbar" id="toolbar">
+    <span>Assignment</span>
+    <div class="switch" role="group" aria-label="Assignment mode">
+      <button class="ld-button action" aria-pressed="false" data-mode="auto">Auto</button>
+      <button class="ld-button action" aria-pressed="true" data-mode="manual">Manual</button>
+    </div>
+  </div>
+
+  <section class="desk panel" id="desk" hidden>
+    <h2>Your desk</h2>
+    <div>
+      <div class="switch" role="group" aria-label="Your status">
+        <button class="ld-button action" aria-pressed="false" disabled>Online</button>
+        <button class="ld-button action" aria-pressed="false" disabled>On break</button>
+        <button class="ld-button action" aria-pressed="false" disabled>Offline</button>
+      </div>
+      <p class="hint">Close your ticket to change status.</p>
+    </div>
+    <div id="desk-card"></div>
+  </section>
+
+  <main class="board">
+    <section class="column" aria-label="Waiting">
+      <h2>Waiting <span class="count ld-numeric" id="waiting-count"></span></h2>
+      <div class="column" id="waiting"></div>
+    </section>
+    <section class="column" aria-label="In progress">
+      <h2>In progress <span class="count ld-numeric" id="progress-count"></span></h2>
+      <div class="column" id="progress"></div>
+    </section>
+    <aside class="panel" aria-label="Operators">
+      <h2>Operators</h2>
+      <div id="operators"></div>
+      <p class="closed">Closed <span class="ld-numeric">37</span></p>
+    </aside>
+  </main>
+  </div>
+</div>
+
+<div class="banner" role="alert" id="banner" hidden>
+  <p>This ticket was already taken.</p>
+  <button class="ld-button" id="dismiss">Dismiss</button>
+</div>
+
+<script>
+  const SLA = { high: 30000, normal: 60000, low: 120000 };
+  const PRIORITY = { high: 'High', normal: 'Normal', low: 'Low' };
+  const STATUS = { online: 'Online', busy: 'Busy', break: 'On break', offline: 'Offline' };
+
+  const operators = [
+    { id: 'op-1', name: 'Anna', status: 'busy', ticket: 'Liam Carter' },
+    { id: 'op-2', name: 'Boris', status: 'online', ticket: null },
+    { id: 'op-3', name: 'Clara', status: 'busy', ticket: 'Emma Collins' },
+    { id: 'op-4', name: 'Denis', status: 'break', ticket: null },
+    { id: 'op-5', name: 'Elena', status: 'online', ticket: null },
+    { id: 'op-6', name: 'Felix', status: 'offline', ticket: null },
+  ];
+  // elapsed in ms; waiting tickets are sorted by priority, then age
+  const waiting = [
+    { name: 'Olivia Brown', channel: 'Call', priority: 'high', elapsed: 34000 },
+    { name: 'Sophia Turner', channel: 'Chat', priority: 'high', elapsed: 21000 },
+    { name: 'Noah Mitchell', channel: 'Chat', priority: 'normal', elapsed: 47000 },
+    { name: 'Mia Foster', channel: 'Call', priority: 'normal', elapsed: 12000 },
+    { name: 'Lucas Reed', channel: 'Chat', priority: 'low', elapsed: 58000 },
+  ];
+  const progress = [
+    { name: 'Liam Carter', channel: 'Call', priority: 'normal', elapsed: 26000 },
+    { name: 'Emma Collins', channel: 'Chat', priority: 'high', elapsed: 9000 },
+  ];
+
+  let view = 'supervisor';
+  let connected = true;
+  let openMenu = -1;
+
+  const fmt = (ms) => {
+    const t = Math.floor(Math.max(ms, 0) / 1000);
+    const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = String(t % 60).padStart(2, '0');
+    return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+  };
+
+  function card(t, status, actions) {
+    const fuse = status === 'waiting' ? Math.min(t.elapsed / SLA[t.priority], 1) : null;
+    const overdue = status === 'waiting' && t.elapsed > SLA[t.priority];
+    const label = status === 'waiting' ? 'Waiting' : 'In progress';
+    return `<article class="card${overdue ? ' overdue' : ''}">
+      ${fuse === null ? '' : `<div class="fuse${fuse >= 0.75 ? ' warn' : ''}" style="--fuse:${fuse}"></div>`}
+      <div class="title"><span class="name">${t.name}</span><span class="badge" data-priority="${t.priority}">${PRIORITY[t.priority]}</span></div>
+      <div class="meta"><span>${t.channel}</span><span class="ld-numeric">${label} ${fmt(t.elapsed)}</span></div>
+      <div class="actions">${actions || ''}</div>
+    </article>`;
+  }
+
+  function assignMenu(index) {
+    const free = operators.filter((o) => o.status === 'online');
+    const menu = openMenu === index
+      ? `<div class="menu" role="menu">${free.length
+          ? free.map((o) => `<button role="menuitem">${o.name}</button>`).join('')
+          : '<p class="empty">No free operators</p>'}</div>`
+      : '';
+    return `<button class="ld-button action" data-assign="${index}" ${connected ? '' : 'disabled'}>Assign</button>${menu}`;
+  }
+
+  function render() {
+    const supervisor = view === 'supervisor';
+    document.getElementById('view-login').hidden = view !== 'login';
+    document.getElementById('view-queue').hidden = view === 'login';
+    document.getElementById('toolbar').hidden = !supervisor;
+    document.getElementById('desk').hidden = view !== 'operator';
+    document.getElementById('who').textContent = supervisor ? 'Supervisor' : 'Anna';
+
+    document.getElementById('waiting-count').textContent = waiting.length;
+    document.getElementById('progress-count').textContent = progress.length;
+    document.getElementById('waiting').innerHTML =
+      waiting.map((t, i) => card(t, 'waiting', supervisor ? assignMenu(i) : '')).join('');
+    document.getElementById('progress').innerHTML = progress.map((t) => card(t, 'in_progress')).join('');
+    document.getElementById('operators').innerHTML = operators.map((o) => `<div class="row">
+      <span>${o.name}</span><span class="badge" data-status="${o.status}">${STATUS[o.status]}</span>
+      <span class="ticket">${o.ticket || '—'}</span></div>`).join('');
+    document.getElementById('desk-card').innerHTML = card(progress[0], 'in_progress',
+      `<button class="ld-button ld-button--primary action" ${connected ? '' : 'disabled'}>Close ticket</button>`);
+    document.getElementById('login-operators').innerHTML = operators.map((o) =>
+      `<button class="ld-button"><span>${o.name}</span><span class="badge" data-status="${o.status}">${STATUS[o.status]}</span></button>`).join('');
+
+    document.querySelectorAll('.toolbar .action').forEach((b) => (b.disabled = !connected));
+    const lamp = document.getElementById('lamp');
+    lamp.dataset.state = connected ? 'connected' : 'reconnecting';
+    document.getElementById('lamp-label').textContent = connected ? 'Connected' : 'Reconnecting…';
+    document.getElementById('toggle-connection').textContent = connected ? 'Drop connection' : 'Restore connection';
+    document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+  }
+
+  document.addEventListener('click', (e) => {
+    const target = e.target.closest('button, a');
+    if (!target) { if (openMenu !== -1) { openMenu = -1; render(); } return; }
+    if (target.dataset.view) { view = target.dataset.view; openMenu = -1; }
+    else if (target.dataset.viewLink) { e.preventDefault(); view = target.dataset.viewLink; }
+    else if (target.id === 'toggle-connection') { connected = !connected; openMenu = -1; }
+    else if (target.id === 'toggle-rejection' || target.id === 'dismiss') {
+      const banner = document.getElementById('banner');
+      banner.hidden = target.id === 'dismiss' ? true : !banner.hidden;
+    }
+    else if (target.dataset.assign !== undefined) {
+      const i = Number(target.dataset.assign);
+      openMenu = openMenu === i ? -1 : i;
+    }
+    else if (target.dataset.mode) {
+      document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b === target)));
+      return;
+    }
+    else if (target.getAttribute('role') === 'menuitem') { openMenu = -1; }
+    else return;
+    render();
+  });
+
+  // Live clock: times and fuses move once a second
+  setInterval(() => {
+    waiting.forEach((t) => (t.elapsed += 1000));
+    progress.forEach((t) => (t.elapsed += 1000));
+    if (openMenu === -1) render();
+  }, 1000);
+
+  render();
+</script>
+</body>
+</html>

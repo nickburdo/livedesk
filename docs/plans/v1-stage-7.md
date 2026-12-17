@@ -16,6 +16,27 @@
 
 ---
 
+## 7.0. HTML-макет.
+
+Файл — `docs/design/mockup.html`.
+
+**Описание:** P29.
+
+Статический макет без Angular: экран входа и экран очереди в обеих ролях. В нём настоящие токены из шага 7.2 и базовые стили из шага 7.3, а данные взяты из конфига движка (имена операторов и клиентов). Время на карточках идёт, поэтому видно, как растёт и меняет цвет «запал».
+
+Панель «Mockup» сверху — только для макета, в приложении её нет:
+- `Login`, `Queue · supervisor`, `Queue · operator` — переключают экран
+- `Drop connection` — состояние `Reconnecting…`: кнопки действий выключаются
+- `Show rejection` — плашка отказа
+
+Открыть: двойной щелчок по файлу. Шрифт макет берёт из Google Fonts, без сети будет системный.
+
+Макет делается до кода, чтобы оценить визуальное направление. Если по нему что-то меняется, токены и описания в шагах этапа правятся сразу, до шага 7.1.
+
+**Тесты:** нет (макет).
+
+---
+
 ## 7.1. Environment-файлы и конфигурации `demo` и `server`.
 
 Файлы — `environments/environment.ts`, `environments/environment.server.ts`, `apps/web/project.json`, `docs/console-commands.md`.
@@ -140,6 +161,7 @@ npm install @fontsource/ibm-plex-sans
 --radius-m: 8px;    // cards, panels
 --border: 1px solid var(--color-line);
 --focus-ring: 2px solid var(--color-accent);
+--content-max-width: 1300px;   // page content and header width
 ```
 
 **Обновление `apps/web/project.json`** — в `targets.build.options.styles` перед `apps/web/src/styles.scss` добавить:
@@ -170,6 +192,7 @@ npm install @fontsource/ibm-plex-sans
 - `:focus-visible`: `outline: var(--focus-ring)`, `outline-offset: 2px` — фокус с клавиатуры виден всегда
 - `@media (prefers-reduced-motion: reduce)`: у всех элементов `animation: none` и `transition: none`
 - класс `.ld-numeric`: `font-variant-numeric: tabular-nums` — для таймеров и счётчиков
+- класс `.ld-container`: `max-width: var(--content-max-width)`, `margin: 0 auto`, `box-sizing: border-box` — содержимое страницы по центру, не шире 1300px
 
 **Обновление `apps/web/project.json`** — в `targets.build.options.styles` сразу после `tokens.scss` добавить:
 ```json
@@ -979,14 +1002,17 @@ export class AppHeader {
 - роли нет — `''`
 
 **Шаблон:**
-- обёртка `<header class="header">`
-- название `LiveDesk`
-- подпись `who()`
-- `<ld-connection-indicator [state]="connectionState()" />`
-- ссылка `<a class="ld-button" routerLink="/login">Switch user</a>`
+- обёртка `<header class="header">`, внутри `<div class="ld-container">`: фон шапки во всю ширину окна, а содержимое по центру
+- в контейнере:
+  - название `LiveDesk`
+  - подпись `who()`
+  - `<ld-connection-indicator [state]="connectionState()" />`
+  - ссылка `<a class="ld-button" routerLink="/login">Switch user</a>`
 
 **Стили:**
-- `.header` — строка, фон `--color-surface`, линия снизу `--border`, отступы `--space-3` по вертикали и `--space-6` по горизонтали, промежуток `--space-4`
+- `.header` — фон `--color-surface`, линия снизу `--border`
+- шапка закреплена сверху и не уезжает при прокрутке: `position: sticky`, `top: 0`, `z-index: 20` (выше карточек и меню назначения)
+- `.header .ld-container` — строка, отступы `--space-3` по вертикали и `--space-6` по горизонтали, промежуток `--space-4`
 - название — вес `--font-weight-bold`
 - ссылка «Switch user» прижата вправо: `margin-left: auto`
 
@@ -1042,6 +1068,7 @@ export class QueuePage {
 
 **Шаблон:**
 - `<ld-app-header />`
+- всё ниже шапки — внутри `<div class="ld-container">` (шаг 7.3)
 - `<main class="board">` из трёх колонок:
   - `<section aria-label="Waiting">`:
     - заголовок `<h2>Waiting <span class="ld-numeric">{{ waitingViews().length }}</span></h2>`
