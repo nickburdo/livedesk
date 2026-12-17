@@ -233,7 +233,7 @@ class Host {
 3. Элемент компонента (`const host = fixture.nativeElement as HTMLElement`).
 4. Массив отправленных статусов (`const emitted: SettableStatus[] = []`), подписка (`fixture.componentInstance.statusChange.subscribe((status) => emitted.push(status))`).
 5. Все кнопки (`const buttons = () => [...host.querySelectorAll('button')]`).
-6. Кнопка по тексту; если такой нет — ошибка, чтобы тест не прошёл молча (`const button = (label: string) => { const found = buttons().find((b) => b.textContent?.trim() === label); if (!found) throw new Error(\`No button "${label}"\`); return found; }`).
+6. Кнопка по тексту; если такой нет — ошибка, чтобы тест не прошёл молча (`` const button = (label: string) => { const found = buttons().find((b) => b.textContent?.trim() === label); if (!found) throw new Error(`No button "${label}"`); return found; } ``).
 7. Возвращает `{ host, emitted, button, buttons }`.
 
 - [x] **`the current status is pressed`**
@@ -259,16 +259,16 @@ class Host {
 
 **Подготовка.** Как в шаге 7.14: функция `prepare(mode: AssignmentMode, disabled = false)`, массив `emitted: AssignmentMode[]` с подпиской на `modeChange`, помощники `button` и `buttons`.
 
-- [ ] **`the current mode is pressed`**
+- [x] **`the current mode is pressed`**
   - Режим `auto` (`await prepare('auto')`).
   - Проверить: нажата «Auto» (`button('Auto').getAttribute('aria-pressed')` — `'true'`), «Manual» — нет (`'false'`).
-- [ ] **`choosing the other mode emits it`**
+- [x] **`choosing the other mode emits it`**
   - Режим `auto`, нажатие «Manual» (`await prepare('auto')`, `button('Manual').click()`).
   - Проверить: отправлен ручной режим (`emitted` — `toEqual(['manual'])`).
-- [ ] **`choosing the current mode emits nothing`**
+- [x] **`choosing the current mode emits nothing`**
   - Режим `auto`, нажатие «Auto» (`button('Auto').click()`).
   - Проверить: ничего не отправлено (`emitted` — `toEqual([])`).
-- [ ] **`a disabled switch can't be used`**
+- [x] **`a disabled switch can't be used`**
   - Соединения нет (`await prepare('auto', true)`).
   - Проверить: обе кнопки выключены (`buttons().every((b) => b.disabled)` — `true`).
 

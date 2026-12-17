@@ -813,6 +813,8 @@ export * from './lib/mode-switch/mode-switch';
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.15, файл `lib/mode-switch/mode-switch.spec.ts`.
 
+**Выполнено 2026-12-17.** Тесты: 4.
+
 ---
 
 ## 7.16. Меню назначения.

@@ -1,0 +1,12 @@
+<div class="switch" role="group" aria-label="Assignment mode">
+  @for (option of options; track option.value) {
+  <button
+    class="ld-button"
+    [attr.aria-pressed]="mode() === option.value"
+    [disabled]="disabled()"
+    (click)="choose(option.value)"
+  >
+    {{ option.label }}
+  </button>
+  }
+</div>
