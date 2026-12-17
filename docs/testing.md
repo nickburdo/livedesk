@@ -762,10 +762,10 @@ transport.events$.subscribe((event: ServerEvent) => received.push(event));
 1. Поток экшенов (`const actions$ = new Subject<Action>()`).
 2. Мок отправки команд (`const send = vi.fn()`).
 3. Поддельный транспорт — объект только с отправкой (`const transport = { send } as unknown as SocketTransport`).
-4. Все четыре effect запускаются (`for (const effect of [assignTicket, setAssignmentMode, closeTicket, setOperatorStatus]) effect(actions$, transport).subscribe()`).
+4. Все четыре effect запускаются, каждый отдельной строкой (`assignTicket(actions$, transport).subscribe()`, `setAssignmentMode(actions$, transport).subscribe()`, `closeTicket(actions$, transport).subscribe()`, `setOperatorStatus(actions$, transport).subscribe()`). Цикл по массиву effects не подходит: у каждого effect поток своих экшенов, и TypeScript не даст вызвать `subscribe` у элемента такого массива.
 5. Возвращает `{ actions$, send }`.
 
-- [ ] **`each screen action sends its command`** — таблица из 4 строк (`it.each`):
+- [x] **`each screen action sends its command`** — таблица из 4 строк (`it.each`):
   - строки (экшен и ожидаемая команда):
     - `{ action: QueuePageActions.assignTicket({ ticketId: 't-1', operatorId: 'op-1' }), command: { event: 'ticket.assign', data: { ticketId: 't-1', operatorId: 'op-1' } } }`
     - `{ action: QueuePageActions.setAssignmentMode({ mode: 'manual' }), command: { event: 'assignment.set-mode', data: { mode: 'manual' } } }`

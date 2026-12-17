@@ -1609,6 +1609,8 @@ export const <имя> = createEffect(
 
 **Тесты:** по чеклисту `docs/testing.md`, шаг 6.9, файл `lib/command-effects.spec.ts`.
 
+**Выполнено 2026-12-17.** Тесты: 4.
+
 ---
 
 #### 6.10. Подключение store очереди.
