@@ -947,6 +947,8 @@ export class RejectionBanner {
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.17, файлы `app/notifications/rejection-message.spec.ts` и `app/notifications/rejection-banner.spec.ts`.
 
+**Выполнено 2026-12-17.** Тесты: 4.
+
 ---
 
 ## 7.18. Экран входа.

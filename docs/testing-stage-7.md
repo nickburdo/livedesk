@@ -309,7 +309,7 @@ class Host {
 
 **Подготовка.** Не нужна: функция чистая.
 
-- [ ] **`returns the text for the reason`**
+- [x] **`returns the text for the reason`**
   - Отказ «оператор занят» (`rejectionMessage({ command: 'operator.set-status', reason: 'operator-busy' })`).
   - Проверить: текст этой причины (`'Close your current ticket first.'`).
 
@@ -330,15 +330,16 @@ class Host {
 4. Элемент компонента (`const host = fixture.nativeElement as HTMLElement`).
 5. Плашка (`const banner = () => host.querySelector('[role="alert"]')`).
 6. Функция `rejectionArrives` — сервер отказал (`const rejectionArrives = async () => { store.dispatch(SocketActions.commandRejected({ rejection: REJECTION })); await fixture.whenStable(); }`).
-7. Возвращает `{ host, banner, rejectionArrives }`.
+7. Функция `dismiss` — юзер нажимает «Dismiss» (`const dismiss = async () => { host.querySelector('button')?.click(); await fixture.whenStable(); }`).
+8. Возвращает `{ banner, rejectionArrives, dismiss }`.
 
-- [ ] **`shows nothing without a rejection`**
+- [x] **`shows nothing without a rejection`**
   - Проверить: плашки нет (`banner()` — `toBeNull()`).
-- [ ] **`shows the rejection text`**
+- [x] **`shows the rejection text`**
   - Сервер отказал (`await rejectionArrives()`).
   - Проверить: плашка с текстом причины (`banner()?.textContent` — `toContain('Close your current ticket first.')`).
-- [ ] **`dismiss hides the banner`**
-  - Сервер отказал, юзер нажимает «Dismiss» (`await rejectionArrives()`, кнопка `Dismiss` — `click()`, `await fixture.whenStable()`).
+- [x] **`dismiss hides the banner`**
+  - Сервер отказал, юзер нажимает «Dismiss» (`await rejectionArrives()`, `await dismiss()`).
   - Проверить: плашки нет (`banner()` — `toBeNull()`).
 
 ### Шаг 7.18. Экран входа — `app/login/login-page.spec.ts`

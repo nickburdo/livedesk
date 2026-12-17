@@ -1,0 +1,6 @@
+@if (message(); as text) {
+<div class="banner" role="alert">
+  <p>{{ text }}</p>
+  <button class="ld-button" (click)="dismiss()">Dismiss</button>
+</div>
+}
