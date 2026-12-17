@@ -810,3 +810,9 @@ TestBed.configureTestingModule({
 - [x] **`a screen action becomes a command`**
   - Экран отправляет экшен «назначить» (`store.dispatch(QueuePageActions.assignTicket({ ticketId: 't-1', operatorId: 'op-1' }))`).
   - Проверить: ушла команда назначения (`send` — `toHaveBeenCalledWith({ event: 'ticket.assign', data: { ticketId: 't-1', operatorId: 'op-1' } })`).
+
+---
+
+## 7. `apps/web` и `libs/ui`
+
+Чеклисты этапа 7 — в отдельном файле `docs/testing-stage-7.md`.
