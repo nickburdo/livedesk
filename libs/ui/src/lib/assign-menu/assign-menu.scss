@@ -1,0 +1,30 @@
+// The menu is rendered in the CDK overlay, outside the host element,
+// but it still belongs to this component's template, so these styles apply.
+.menu {
+  min-width: 160px;
+  padding: var(--space-1);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-m);
+
+  button {
+    display: block;
+    width: 100%;
+    padding: var(--space-2);
+    border: 0;
+    border-radius: var(--radius-s);
+    background: none;
+    text-align: left;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--color-canvas);
+    }
+  }
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-2);
+  color: var(--color-ink-muted);
+}

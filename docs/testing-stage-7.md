@@ -284,22 +284,22 @@ class Host {
 1. Компонент (`const fixture = TestBed.createComponent(AssignMenu)`).
 2. Входы (`setInput('operators', operators)`, `setInput('disabled', disabled)`), ожидание перерисовки (`await fixture.whenStable()`).
 3. Массив отправленных id (`const emitted: string[] = []`), подписка (`fixture.componentInstance.assign.subscribe((id) => emitted.push(id))`).
-4. Кнопка «Assign» (`const trigger = (fixture.nativeElement as HTMLElement).querySelector('button')!`).
+4. Кнопка «Assign»; если её нет — ошибка (`const trigger = (fixture.nativeElement as HTMLElement).querySelector('button')`, `if (!trigger) throw new Error('No Assign button')`).
 5. Открытие меню (`const openMenu = async () => { trigger.click(); await fixture.whenStable(); }`).
 6. Пункты меню во всём документе (`const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]`).
 7. Возвращает `{ emitted, trigger, openMenu, menuItems }`.
 
-- [ ] **`lists only online operators`**
+- [x] **`lists only online operators`**
   - Операторы во всех четырёх статусах, меню открывается (`await prepare([ANN, BOB, CID, DAN])`, `await openMenu()`).
   - Проверить: в меню только свободная «Ann» (`menuItems().map((item) => item.textContent?.trim())` — `toEqual(['Ann'])`).
-- [ ] **`choosing an operator emits its id`**
+- [x] **`choosing an operator emits its id`**
   - Меню открывается, выбирается «Ann» (`await prepare([ANN, BOB])`, `await openMenu()`, `menuItems()[0].click()`).
   - Проверить: отправлен id «Ann» (`emitted` — `toEqual(['op-1'])`).
-- [ ] **`without free operators the menu says so`**
+- [x] **`without free operators the menu says so`**
   - Свободных нет, меню открывается (`await prepare([BOB, CID])`, `await openMenu()`).
   - Проверить: пунктов нет (`menuItems()` — `toHaveLength(0)`).
   - Проверить: подпись видна (`document.body.textContent` — `toContain('No free operators')`).
-- [ ] **`a disabled menu can't be opened`**
+- [x] **`a disabled menu can't be opened`**
   - Соединения нет (`await prepare([ANN], true)`).
   - Проверить: кнопка выключена (`trigger.disabled` — `true`).
 

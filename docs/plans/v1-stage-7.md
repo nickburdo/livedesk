@@ -873,6 +873,8 @@ export * from './lib/assign-menu/assign-menu';
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.16, файл `lib/assign-menu/assign-menu.spec.ts`.
 
+**Выполнено 2026-12-17.** Тесты: 4.
+
 ---
 
 ## 7.17. Плашка отказа.
