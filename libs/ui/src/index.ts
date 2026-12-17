@@ -4,3 +4,4 @@ export * from './lib/status-badge/status-badge';
 export * from './lib/format-duration';
 export * from './lib/ticket-card/ticket-card';
 export * from './lib/operator-row/operator-row';
+export * from './lib/status-switch/status-switch';

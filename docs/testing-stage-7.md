@@ -232,25 +232,25 @@ class Host {
 2. Входы (`setInput('status', status)`, `setInput('disabled', disabled)`), ожидание перерисовки (`await fixture.whenStable()`).
 3. Элемент компонента (`const host = fixture.nativeElement as HTMLElement`).
 4. Массив отправленных статусов (`const emitted: SettableStatus[] = []`), подписка (`fixture.componentInstance.statusChange.subscribe((status) => emitted.push(status))`).
-5. Кнопка по тексту (`const button = (label: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!`).
-6. Все кнопки (`const buttons = () => [...host.querySelectorAll('button')]`).
+5. Все кнопки (`const buttons = () => [...host.querySelectorAll('button')]`).
+6. Кнопка по тексту; если такой нет — ошибка, чтобы тест не прошёл молча (`const button = (label: string) => { const found = buttons().find((b) => b.textContent?.trim() === label); if (!found) throw new Error(\`No button "${label}"\`); return found; }`).
 7. Возвращает `{ host, emitted, button, buttons }`.
 
-- [ ] **`the current status is pressed`**
+- [x] **`the current status is pressed`**
   - Оператор на перерыве (`await prepare('break')`).
   - Проверить: нажата кнопка перерыва (`button('On break').getAttribute('aria-pressed')` — `'true'`).
   - Проверить: остальные не нажаты (`button('Online').getAttribute('aria-pressed')` — `'false'`).
-- [ ] **`choosing another status emits it`**
+- [x] **`choosing another status emits it`**
   - Оператор свободен, нажимает «On break» (`await prepare('online')`, `button('On break').click()`).
   - Проверить: отправлен перерыв (`emitted` — `toEqual(['break'])`).
-- [ ] **`choosing the current status emits nothing`**
+- [x] **`choosing the current status emits nothing`**
   - Оператор свободен, нажимает «Online» (`await prepare('online')`, `button('Online').click()`).
   - Проверить: ничего не отправлено (`emitted` — `toEqual([])`).
-- [ ] **`a busy operator can't change status`**
+- [x] **`a busy operator can't change status`**
   - Оператор занят (`await prepare('busy')`).
   - Проверить: все кнопки выключены (`buttons().every((b) => b.disabled)` — `true`).
   - Проверить: подсказка видна (`host.textContent` — `toContain('Close your ticket to change status.')`).
-- [ ] **`a disabled switch can't be used`**
+- [x] **`a disabled switch can't be used`**
   - Оператор свободен, соединения нет (`await prepare('online', true)`).
   - Проверить: все кнопки выключены (`buttons().every((b) => b.disabled)` — `true`).
   - Проверить: подсказки про тикет нет — дело не в тикете (`host.textContent` — `not.toContain('Close your ticket')`).

@@ -762,6 +762,8 @@ export * from './lib/status-switch/status-switch';
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.14, файл `lib/status-switch/status-switch.spec.ts`.
 
+**Выполнено 2026-12-17.** Тесты: 5.
+
 ---
 
 ## 7.15. Переключатель режима назначения.

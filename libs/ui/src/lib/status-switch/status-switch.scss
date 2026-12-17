@@ -1,0 +1,36 @@
+:host {
+  display: block;
+}
+
+// Buttons sit side by side with a shared border; only the outer corners are rounded
+.switch {
+  display: inline-flex;
+
+  .ld-button {
+    border-radius: 0;
+
+    & + .ld-button {
+      margin-left: -1px;
+    }
+
+    &:first-child {
+      border-radius: var(--radius-s) 0 0 var(--radius-s);
+    }
+
+    &:last-child {
+      border-radius: 0 var(--radius-s) var(--radius-s) 0;
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--color-ink);
+      border-color: var(--color-ink);
+      color: #fff;
+    }
+  }
+}
+
+.hint {
+  margin: var(--space-1) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--font-size-s);
+}
