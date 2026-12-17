@@ -1,4 +1,6 @@
-import { Operator, Snapshot, Ticket } from '@livedesk/models';
+import { Operator } from '../operator';
+import { Snapshot } from '../snapshot';
+import { Ticket } from '../ticket';
 
 export function makeTicket(
   overrides: Partial<Ticket> & { id: string },

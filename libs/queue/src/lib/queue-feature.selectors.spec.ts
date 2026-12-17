@@ -6,7 +6,7 @@ import {
   makeOperator,
   makeSnapshot,
   makeTicket,
-} from './testing/queue-fixtures';
+} from '@livedesk/models/testing';
 
 describe('Queue feature selectors', () => {
   function rootFrom(snapshot: Snapshot) {

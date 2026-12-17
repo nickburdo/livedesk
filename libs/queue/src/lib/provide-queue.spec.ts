@@ -6,7 +6,7 @@ import { provideQueue } from './provide-queue';
 import { SocketTransport } from '@livedesk/realtime';
 import { CURRENT_ROLE } from './queue-tokens';
 import { TestBed } from '@angular/core/testing';
-import { makeSnapshot, makeTicket } from './testing/queue-fixtures';
+import { makeSnapshot, makeTicket } from '@livedesk/models/testing';
 import { queueFeature } from './queue-feature';
 import { QueuePageActions } from './queue-actions';
 

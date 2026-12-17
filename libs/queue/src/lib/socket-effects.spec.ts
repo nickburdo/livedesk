@@ -7,7 +7,7 @@ import {
   makeOperator,
   makeSnapshot,
   makeTicket,
-} from './testing/queue-fixtures';
+} from '@livedesk/models/testing';
 import { SocketActions } from './queue-actions';
 import { Rejection } from './queue-state';
 

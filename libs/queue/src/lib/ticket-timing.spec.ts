@@ -1,5 +1,5 @@
 import { isOverdue, waitingMs } from './ticket-timing';
-import { makeTicket } from './testing/queue-fixtures';
+import { makeTicket } from '@livedesk/models/testing';
 import { TicketPriority } from '@livedesk/models';
 
 describe('Ticket timing', () => {

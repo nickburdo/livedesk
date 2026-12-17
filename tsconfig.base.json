@@ -22,7 +22,8 @@
       "@livedesk/ui": ["./libs/ui/src/index.ts"],
       "@livedesk/desk-engine/testing": [
         "./libs/shared/desk-engine/src/testing.ts"
-      ]
+      ],
+      "@livedesk/models/testing": ["./libs/shared/models/src/testing.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

@@ -5,7 +5,7 @@ import {
   makeOperator,
   makeSnapshot,
   makeTicket,
-} from './testing/queue-fixtures';
+} from '@livedesk/models/testing';
 import {
   ConnectionActions,
   NotificationActions,
