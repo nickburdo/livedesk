@@ -102,10 +102,10 @@
 1. Компонент (`const fixture = TestBed.createComponent(ConnectionIndicator)`).
 2. Вход состояния (`fixture.componentRef.setInput('state', state)`), ожидание перерисовки (`await fixture.whenStable()`).
 3. Элемент компонента (`const host = fixture.nativeElement as HTMLElement`).
-4. Лампа (`const lamp = () => host.querySelector('.lamp')!`).
+4. Лампа (`const lamp = () => host.querySelector('.lamp')`).
 5. Возвращает `{ fixture, host, lamp }`.
 
-- [ ] **`each state shows its label and lamp`** — таблица из 3 строк (`it.each`):
+- [x] **`each state shows its label and lamp`** — таблица из 3 строк (`it.each`):
   - строки (состояние и подпись):
     - `{ state: 'connected', label: 'Connected' }`
     - `{ state: 'reconnecting', label: 'Reconnecting…' }`
@@ -113,12 +113,12 @@
   - Название теста — `'$state shows $label'`.
   - Компонент показывает состояние строки (`await prepare(state)`).
   - Проверить: подпись (`host.textContent` — `toContain(label)`).
-  - Проверить: цвет лампы задан состоянием (`lamp().getAttribute('data-state')` — `state`).
-- [ ] **`follows state changes`**
+  - Проверить: цвет лампы задан состоянием (`lamp()?.getAttribute('data-state')` — `state`).
+- [x] **`follows state changes`**
   - Компонент показывает `connected` (`await prepare('connected')`).
   - Состояние меняется на `offline` (`fixture.componentRef.setInput('state', 'offline')`, `await fixture.whenStable()`).
   - Проверить: подпись сменилась (`host.textContent` — `toContain('Offline')`).
-- [ ] **`is announced to screen readers`**
+- [x] **`is announced to screen readers`**
   - Компонент показывает любое состояние (`await prepare('connected')`).
   - Проверить: у элемента роль `status` (`host.getAttribute('role')` — `'status'`).
 

@@ -1,0 +1,33 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-s);
+}
+
+.lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-signal-idle);
+
+  &[data-state='connected'] {
+    background: var(--color-signal-ok);
+  }
+
+  &[data-state='reconnecting'] {
+    background: var(--color-signal-warn);
+    // base.scss turns this off for prefers-reduced-motion
+    animation: blink 1s infinite alternate;
+  }
+}
+
+@keyframes blink {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0.3;
+  }
+}

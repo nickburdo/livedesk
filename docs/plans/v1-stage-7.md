@@ -471,6 +471,8 @@ export * from './lib/connection-indicator/connection-indicator';
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.9, файл `lib/connection-indicator/connection-indicator.spec.ts`.
 
+**Выполнено 2026-12-17.** Тесты: 5.
+
 ---
 
 ## 7.10. Бейджи приоритета и статуса оператора.
