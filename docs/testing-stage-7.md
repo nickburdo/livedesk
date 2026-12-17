@@ -57,20 +57,21 @@
 3. Сервис (`const service = TestBed.inject(NowService)`).
 4. Возвращает `{ time, service }`.
 
-- [ ] **`starts with the current time`**
+- [x] **`starts with the current time`**
   - Проверить: «сейчас» — время часов (`service.now()` — `5_000`).
-- [ ] **`ticks once a second`**
+- [x] **`ticks once a second`**
   - Проходит почти секунда (`time.advance(999)`).
   - Проверить: время ещё старое (`service.now()` — `5_000`).
   - Проходит последняя миллисекунда (`time.advance(1)`).
   - Проверить: время обновилось (`service.now()` — `6_000`).
-- [ ] **`keeps ticking`**
+- [x] **`keeps ticking`**
   - Проходят три секунды (`time.advance(3_000)`).
   - Проверить: время обновлялось каждую секунду (`service.now()` — `8_000`). Если следующий тик не ставится, здесь будет `6_000`.
-- [ ] **`stops when destroyed`**
+- [x] **`stops when destroyed`**
+  - Проходит секунда, сервис успевает тикнуть (`time.advance(1_000)`).
   - Окружение уничтожается, вместе с ним сервис (`TestBed.resetTestingModule()`).
   - Проходят пять секунд (`time.advance(5_000)`).
-  - Проверить: время не менялось (`service.now()` — `5_000`).
+  - Проверить: время осталось таким, каким было при последнем тике (`service.now()` — `6_000`). Тик нужен до уничтожения: если `tick` не сохраняет новый таймер в `timerId`, отменится уже сработавший таймер из конструктора, и здесь будет `11_000`.
 
 ### Шаг 7.7. Guard — `app/session/session.guard.spec.ts`
 

@@ -304,6 +304,8 @@ export class NowService {
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.5, файл `app/time/now.service.spec.ts`.
 
+**Выполнено 2026-12-17.** Тесты: 4.
+
 ---
 
 ## 7.6. Корневые провайдеры.
