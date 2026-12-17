@@ -800,13 +800,13 @@ TestBed.configureTestingModule({
 5. Store (`const store = TestBed.inject(Store)`); в этот момент Angular создаёт окружение и запускает effects.
 6. Возвращает `{ store, events$, state, send }`.
 
-- [ ] **`a transport event reaches the store`**
+- [x] **`a transport event reaches the store`**
   - Транспорт выдаёт снапшот с одним тикетом (`events$.next({ event: 'snapshot', data: makeSnapshot({ tickets: [ticket] }) })`, где `ticket = makeTicket({ id: 't-1' })`).
   - Проверить: тикет в store (`store.selectSignal(queueFeature.selectAllTickets)()` — `toEqual([ticket])`).
-- [ ] **`connecting requests a snapshot`**
+- [x] **`connecting requests a snapshot`**
   - Соединение становится `connected`, Angular выполняет effects (`state.set('connected')`, `TestBed.tick()`).
   - Проверить: состояние соединения в store (`store.selectSignal(queueFeature.selectIsConnected)()` — `true`).
   - Проверить: снапшот запрошен (`send` — `toHaveBeenCalledWith({ event: 'snapshot.request', data: null })`).
-- [ ] **`a screen action becomes a command`**
+- [x] **`a screen action becomes a command`**
   - Экран отправляет экшен «назначить» (`store.dispatch(QueuePageActions.assignTicket({ ticketId: 't-1', operatorId: 'op-1' }))`).
   - Проверить: ушла команда назначения (`send` — `toHaveBeenCalledWith({ event: 'ticket.assign', data: { ticketId: 't-1', operatorId: 'op-1' } })`).
