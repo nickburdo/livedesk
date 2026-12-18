@@ -1,0 +1,8 @@
+<header class="header">
+  <div class="ld-container">
+    <span class="brand">LiveDesk</span>
+    <span class="who">{{ who() }}</span>
+    <ld-connection-indicator [state]="connectionState()" />
+    <a class="ld-button switch-user" routerLink="/login">Switch user</a>
+  </div>
+</header>

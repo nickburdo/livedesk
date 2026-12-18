@@ -1,0 +1,32 @@
+:host {
+  display: block;
+  // Stays on top while the page scrolls, above cards and the assign menu
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+// Full-width background; the content is centered by .ld-container from base.scss
+.header {
+  background: var(--color-surface);
+  border-bottom: var(--border);
+
+  .ld-container {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-6);
+  }
+}
+
+.brand {
+  font-weight: var(--font-weight-bold);
+}
+
+.who {
+  color: var(--color-ink-muted);
+}
+
+.switch-user {
+  margin-left: auto;
+}

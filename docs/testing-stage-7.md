@@ -382,7 +382,7 @@ class Host {
 2. Компонент (`const fixture = TestBed.createComponent(AppHeader)`), ожидание перерисовки (`await fixture.whenStable()`).
 3. Возвращает элемент компонента (`fixture.nativeElement as HTMLElement`).
 
-- [ ] **`before the snapshot shows the operator id`**
+- [x] **`before the snapshot shows the operator id`**
   - Вошёл оператор `op-1`, снапшота нет (`const host = await prepare({ role: 'operator', operatorId: 'op-1' })`).
   - Проверить: id вместо имени (`host.textContent` — `toContain('op-1')`).
 

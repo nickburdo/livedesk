@@ -449,15 +449,50 @@ export class ConnectionIndicator {
 
 `role: 'status'` — экранный диктор объявляет смену состояния.
 
-**Шаблон:**
-- лампа: `<span class="lamp" [attr.data-state]="state()"></span>`
-- подпись: `<span>{{ label() }}</span>`
+**Шаблон** — `connection-indicator.html`:
 
-**Стили:**
-- `:host` — `inline-flex`, выравнивание по центру, промежуток `--space-2`, размер `--font-size-s`
-- `.lamp` — круг 8px
-- цвет лампы по `data-state`: `connected` — `--color-signal-ok`, `reconnecting` — `--color-signal-warn`, `offline` — `--color-signal-idle`
-- при `reconnecting` лампа мигает: `animation` по `opacity` от 1 до 0.3, 1 с, бесконечно (`base.scss` отключает её при `prefers-reduced-motion`)
+```html
+<span class="lamp" [attr.data-state]="state()"></span>
+<span>{{ label() }}</span>
+```
+
+**Стили** — `connection-indicator.scss`:
+
+```scss
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-s);
+}
+
+.lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-signal-idle);
+
+  &[data-state='connected'] {
+    background: var(--color-signal-ok);
+  }
+
+  &[data-state='reconnecting'] {
+    background: var(--color-signal-warn);
+    // base.scss turns this off for prefers-reduced-motion
+    animation: blink 1s infinite alternate;
+  }
+}
+
+@keyframes blink {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0.3;
+  }
+}
+```
 
 **Обновление `index.ts`** — заменить экспорт заготовки:
 ```ts
@@ -530,11 +565,59 @@ export class StatusBadge {
 }
 ```
 
-**Стили обоих бейджей:**
-- `:host` — `inline-block`, размер `--font-size-s`, вес `--font-weight-medium`, отступы `--space-1` по горизонтали, скругление `--radius-s`, рамка `1px solid currentColor`
-- цвет текста по атрибуту: `--color-priority-*` у приоритета, `--color-status-*` у статуса
+**Стили** — `priority-badge.scss`:
 
-Бейдж — рамка и текст одного цвета, без заливки: на карточке он не спорит с «запалом».
+```scss
+:host {
+  display: inline-block;
+  padding: 0 var(--space-1);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-s);
+  font-size: var(--font-size-s);
+  font-weight: var(--font-weight-medium);
+}
+
+:host([data-priority='high']) {
+  color: var(--color-priority-high);
+}
+
+:host([data-priority='normal']) {
+  color: var(--color-priority-normal);
+}
+
+:host([data-priority='low']) {
+  color: var(--color-priority-low);
+}
+```
+
+**Стили** — `status-badge.scss`:
+
+```scss
+:host {
+  display: inline-block;
+  padding: 0 var(--space-1);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-s);
+  font-size: var(--font-size-s);
+  font-weight: var(--font-weight-medium);
+}
+
+:host([data-status='online']) {
+  color: var(--color-status-online);
+}
+
+:host([data-status='busy']) {
+  color: var(--color-status-busy);
+}
+
+:host([data-status='break']) {
+  color: var(--color-status-break);
+}
+
+:host([data-status='offline']) {
+  color: var(--color-status-offline);
+}
+```
 
 **Обновление `index.ts`:**
 ```ts
@@ -634,21 +717,95 @@ export class TicketCard {
 - статус не `waiting` — `null`: запала нет
 - иначе — `Math.min(this.elapsedMs() / SLA_THRESHOLD_MS[this.ticket().priority], 1)` (`SLA_THRESHOLD_MS` — шаг 2.5)
 
-**Шаблон:**
-- корень — `<article class="card" [class.overdue]="overdue()">`
-- запал, если `fuse()` не `null`: `<div class="fuse" [class.warn]="fuseWarn()" [style.--fuse]="fuse()"></div>`
-- строка заголовка: имя клиента `ticket().customerName` и `<ld-priority-badge [priority]="ticket().priority" />`
-- строка данных: `channelLabel()` и `<span class="ld-numeric">{{ elapsedLabel() }} {{ elapsed() }}</span>`
-- место для действий: `<div class="actions"><ng-content /></div>`
+**Шаблон** — `ticket-card.html`:
 
-**Стили:**
-- `.card` — фон `--color-surface`, рамка `--border`, скругление `--radius-m`, отступы `--space-3`, слева `--space-4` (место под запал), `position: relative`, `overflow: hidden`
-- `.fuse` — полоса 4px у левого края, растёт снизу вверх: `position: absolute`, `left: 0`, `bottom: 0`, `width: 4px`, `height: calc(var(--fuse) * 100%)`, цвет `--color-signal-ok`, `transition: height 1s linear`
-- `.fuse.warn` — цвет `--color-signal-warn`
-- `.card.overdue` — рамка и запал цвета `--color-signal-alert`
-- `.actions:empty` — `display: none`
+```html
+<article class="card" [class.overdue]="overdue()">
+  @if (fuse() !== null) {
+    <div class="fuse" [class.warn]="fuseWarn()" [style.--fuse]="fuse()"></div>
+  }
+  <div class="title">
+    <span class="name">{{ ticket().customerName }}</span>
+    <ld-priority-badge [priority]="ticket().priority" />
+  </div>
+  <div class="meta">
+    <span>{{ channelLabel() }}</span>
+    <span class="ld-numeric">{{ elapsedLabel() }} {{ elapsed() }}</span>
+  </div>
+  <div class="actions"><ng-content /></div>
+</article>
+```
 
-Запал — единственный яркий элемент экрана: по высоте полосы видно, сколько осталось до порога SLA, без чтения цифр.
+**Стили** — `ticket-card.scss`:
+
+```scss
+:host {
+  display: block;
+}
+
+.card {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-m);
+}
+
+.title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.name {
+  font-weight: var(--font-weight-medium);
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-ink-muted);
+  font-size: var(--font-size-s);
+}
+
+// Grows from the bottom up as the ticket approaches its SLA threshold
+.fuse {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 4px;
+  height: calc(var(--fuse) * 100%);
+  background: var(--color-signal-ok);
+  transition: height 1s linear;
+
+  &.warn {
+    background: var(--color-signal-warn);
+  }
+}
+
+.card.overdue {
+  border-color: var(--color-signal-alert);
+
+  .fuse {
+    background: var(--color-signal-alert);
+  }
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+
+  &:empty {
+    display: none;
+  }
+}
+```
 
 **Обновление `index.ts`:**
 ```ts
@@ -682,14 +839,34 @@ export class OperatorRow {
 
 Пару «оператор и тикет» экран берёт из селектора `selectOperatorsWithTickets` (шаг 6.5).
 
-**Шаблон:**
-- имя: `operator().name`
-- статус: `<ld-status-badge [status]="operator().status" />`
-- текущий тикет: `ticket()?.customerName`; тикета нет — `—`
+**Шаблон** — `operator-row.html`:
 
-**Стили:**
-- `:host` — сетка из трёх колонок (имя, статус, тикет), отступы `--space-2`, линия снизу `--border`
-- тикет — цвет `--color-ink-muted`
+```html
+<span>{{ operator().name }}</span>
+<ld-status-badge [status]="operator().status" />
+<span class="ticket">{{ ticket()?.customerName ?? '—' }}</span>
+```
+
+**Стили** — `operator-row.scss`:
+
+```scss
+:host {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2) 0;
+  border-bottom: var(--border);
+}
+
+.ticket {
+  overflow: hidden;
+  color: var(--color-ink-muted);
+  text-align: right;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+```
 
 **Обновление `index.ts`:**
 ```ts
@@ -746,14 +923,66 @@ export class StatusSwitch {
 
 **Метод `choose`:** если `value` не равен `status()`, отправляет `this.statusChange.emit(value)`. Нажатие на текущий статус ничего не отправляет.
 
-**Шаблон:**
-- обёртка `<div role="group" aria-label="Your status">`
-- для каждого варианта (`@for (option of options; track option.value)`) — кнопка `class="ld-button"` с текстом `option.label`, `[attr.aria-pressed]="status() === option.value"`, `[disabled]="locked()"`, `(click)="choose(option.value)"`
-- если `status()` равен `busy` — под кнопками подсказка `<p>Close your ticket to change status.</p>`
+**Шаблон** — `status-switch.html`:
 
-**Стили:**
-- кнопки вплотную, с общей рамкой; скругление `--radius-s` только у крайних
-- кнопка с `aria-pressed="true"` — фон `--color-ink`, белый текст
+```html
+<div class="switch" role="group" aria-label="Your status">
+  @for (option of options; track option.value) {
+    <button
+      class="ld-button"
+      [attr.aria-pressed]="status() === option.value"
+      [disabled]="locked()"
+      (click)="choose(option.value)"
+    >
+      {{ option.label }}
+    </button>
+  }
+</div>
+@if (status() === 'busy') {
+  <p class="hint">Close your ticket to change status.</p>
+}
+```
+
+**Стили** — `status-switch.scss`:
+
+```scss
+:host {
+  display: block;
+}
+
+// Buttons sit side by side with a shared border; only the outer corners are rounded
+.switch {
+  display: inline-flex;
+
+  .ld-button {
+    border-radius: 0;
+
+    & + .ld-button {
+      margin-left: -1px;
+    }
+
+    &:first-child {
+      border-radius: var(--radius-s) 0 0 var(--radius-s);
+    }
+
+    &:last-child {
+      border-radius: 0 var(--radius-s) var(--radius-s) 0;
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--color-ink);
+      border-color: var(--color-ink);
+      color: #fff;
+    }
+  }
+}
+
+.hint {
+  margin: var(--space-1) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--font-size-s);
+}
+```
 
 **Обновление `index.ts`:**
 ```ts
@@ -800,11 +1029,53 @@ export class ModeSwitch {
 
 **Метод `choose`:** если `value` не равен `mode()`, отправляет `this.modeChange.emit(value)`.
 
-**Шаблон:**
-- обёртка `<div role="group" aria-label="Assignment mode">`
-- для каждого варианта — кнопка, как в шаге 7.14: `[attr.aria-pressed]="mode() === option.value"`, `[disabled]="disabled()"`, `(click)="choose(option.value)"`
+**Шаблон** — `mode-switch.html`:
 
-**Стили** — те же, что у `StatusSwitch`.
+```html
+<div class="switch" role="group" aria-label="Assignment mode">
+  @for (option of options; track option.value) {
+    <button
+      class="ld-button"
+      [attr.aria-pressed]="mode() === option.value"
+      [disabled]="disabled()"
+      (click)="choose(option.value)"
+    >
+      {{ option.label }}
+    </button>
+  }
+</div>
+```
+
+**Стили** — `mode-switch.scss`:
+
+```scss
+// Same look as StatusSwitch
+.switch {
+  display: inline-flex;
+
+  .ld-button {
+    border-radius: 0;
+
+    & + .ld-button {
+      margin-left: -1px;
+    }
+
+    &:first-child {
+      border-radius: var(--radius-s) 0 0 var(--radius-s);
+    }
+
+    &:last-child {
+      border-radius: 0 var(--radius-s) var(--radius-s) 0;
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--color-ink);
+      border-color: var(--color-ink);
+      color: #fff;
+    }
+  }
+}
+```
 
 **Обновление `index.ts`:**
 ```ts
@@ -843,16 +1114,59 @@ export class AssignMenu {
 
 `assign` отправляет id выбранного оператора.
 
-**Шаблон:**
-- кнопка: `<button class="ld-button" [cdkMenuTriggerFor]="menu" [disabled]="disabled()">Assign</button>`
-- меню: `<ng-template #menu><div cdkMenu class="menu">…</div></ng-template>`
-- в меню для каждого свободного оператора (`@for (operator of available(); track operator.id)`) — пункт `<button cdkMenuItem (cdkMenuItemTriggered)="assign.emit(operator.id)">{{ operator.name }}</button>`
-- свободных нет (`@empty`) — `<p class="empty">No free operators</p>`
+**Шаблон** — `assign-menu.html`:
 
-**Стили:**
-- `.menu` — фон `--color-surface`, рамка `--border`, скругление `--radius-m`, отступы `--space-1`, минимальная ширина 160px
-- пункт — во всю ширину, без рамки, текст слева, отступы `--space-2`; при наведении и фокусе фон `--color-canvas`
-- `.empty` — цвет `--color-ink-muted`, отступы `--space-2`
+```html
+<button class="ld-button" [cdkMenuTriggerFor]="menu" [disabled]="disabled()">
+  Assign
+</button>
+<ng-template #menu>
+  <div cdkMenu class="menu">
+    @for (operator of available(); track operator.id) {
+      <button cdkMenuItem (cdkMenuItemTriggered)="assign.emit(operator.id)">
+        {{ operator.name }}
+      </button>
+    } @empty {
+      <p class="empty">No free operators</p>
+    }
+  </div>
+</ng-template>
+```
+
+**Стили** — `assign-menu.scss`:
+
+```scss
+// The menu is rendered in the CDK overlay, outside the host element,
+// but it still belongs to this component's template, so these styles apply.
+.menu {
+  min-width: 160px;
+  padding: var(--space-1);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-m);
+
+  button {
+    display: block;
+    width: 100%;
+    padding: var(--space-2);
+    border: 0;
+    border-radius: var(--radius-s);
+    background: none;
+    text-align: left;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--color-canvas);
+    }
+  }
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-2);
+  color: var(--color-ink-muted);
+}
+```
 
 **Обновление `index.ts`:**
 ```ts
@@ -931,13 +1245,40 @@ export class RejectionBanner {
 
 **Метод `dismiss`:** `this.store.dispatch(NotificationActions.rejectionDismissed())` (шаг 6.2).
 
-**Шаблон:**
-- если `message()` не `null` — `<div class="banner" role="alert">`
-- внутри — текст `message()` и кнопка `<button class="ld-button" (click)="dismiss()">Dismiss</button>`
+**Шаблон** — `rejection-banner.html`:
 
-**Стили:**
-- `.banner` — закреплена внизу по центру: `position: fixed`, `bottom: var(--space-6)`, `left: 50%`, `transform: translateX(-50%)`
-- фон `--color-surface`, рамка `--border`, слева полоса 4px цвета `--color-signal-alert`, скругление `--radius-m`, отступы `--space-3`, промежуток `--space-4`
+```html
+@if (message(); as text) {
+  <div class="banner" role="alert">
+    <p>{{ text }}</p>
+    <button class="ld-button" (click)="dismiss()">Dismiss</button>
+  </div>
+}
+```
+
+**Стили** — `rejection-banner.scss`:
+
+```scss
+// Fixed at the bottom center, so a rejection is visible on any screen
+.banner {
+  position: fixed;
+  bottom: var(--space-6);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: var(--border);
+  border-left: 4px solid var(--color-signal-alert);
+  border-radius: var(--radius-m);
+
+  p {
+    margin: 0;
+  }
+}
+```
 
 **Обновление `App`:**
 - в `imports` добавить `RejectionBanner`
@@ -988,23 +1329,61 @@ export class LoginPage {
 
 **Метод `signInAsOperator`:** `this.signIn({ role: 'operator', operatorId })`.
 
-**Шаблон:**
-- обёртка страницы `<main class="login">`, внутри:
-  - заголовок `<h1>Who’s at the desk?</h1>`
-  - кнопка `Supervisor`: `class="ld-button ld-button--primary supervisor"`, `(click)="signInAsSupervisor()"`
-  - подзаголовок `<h2>Operators</h2>`
-  - пока `synced()` равен `false` — `@if (!synced()) { <p>Loading operators…</p> }`
-  - обёртка списка `<div class="operators">`, внутри для каждого оператора (`@for (operator of operators(); track operator.id)`) кнопка `class="ld-button"`, `(click)="signInAsOperator(operator.id)"`; в кнопке два элемента — `<span>{{ operator.name }}</span>` и `<ld-status-badge [status]="operator.status" />`
+**Шаблон** — `login-page.html`:
 
-Имя стоит в `<span>`, чтобы у кнопки было два дочерних элемента: имя прижимается влево, бейдж вправо.
+```html
+<main class="login">
+  <h1>Who’s at the desk?</h1>
+  <button
+    class="ld-button ld-button--primary supervisor"
+    (click)="signInAsSupervisor()"
+  >
+    Supervisor
+  </button>
+  <h2>Operators</h2>
+  @if (!synced()) {
+    <p>Loading operators…</p>
+  }
+  <div class="operators">
+    @for (operator of operators(); track operator.id) {
+      <button class="ld-button" (click)="signInAsOperator(operator.id)">
+        <span>{{ operator.name }}</span>
+        <ld-status-badge [status]="operator.status" />
+      </button>
+    }
+  </div>
+</main>
+```
 
-Войти можно и без соединения: роль хранится в браузере, а `session.identify` отправит effect, когда соединение появится (P25).
+**Стили** — `login-page.scss`:
 
-**Стили:**
-- `.login` — по центру, ширина до 480px, отступ сверху и снизу `--space-8`, по бокам `--space-6`: `max-width: 480px`, `margin: var(--space-8) auto`, `padding: 0 var(--space-6)`; сетка с промежутком `--space-4`
-- `.supervisor` — не растягивается на всю ширину: `justify-self: start`
-- `.operators` — сетка, кнопки колонкой во всю ширину, промежуток `--space-2`
-- кнопка оператора — строка, имя слева, бейдж справа: `display: flex`, `justify-content: space-between`, `align-items: center`, отступы `--space-2` по вертикали и `--space-3` по горизонтали
+```scss
+.login {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 480px;
+  margin: var(--space-8) auto;
+  padding: 0 var(--space-6);
+}
+
+// Keeps its own width instead of stretching across the page
+.supervisor {
+  justify-self: start;
+}
+
+.operators {
+  display: grid;
+  gap: var(--space-2);
+
+  // Name on the left, status badge on the right
+  .ld-button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-2) var(--space-3);
+  }
+}
+```
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.18, файл `app/login/login-page.spec.ts`.
 
@@ -1042,22 +1421,59 @@ export class AppHeader {
 - роль `operator` — имя `this.operators()[role.operatorId]?.name`; до снапшота имени нет — `role.operatorId`
 - роли нет — `''`
 
-**Шаблон:**
-- обёртка `<header class="header">`, внутри `<div class="ld-container">`: фон шапки во всю ширину окна, а содержимое по центру
-- в контейнере:
-  - название `LiveDesk`
-  - подпись `who()`
-  - `<ld-connection-indicator [state]="connectionState()" />`
-  - ссылка `<a class="ld-button" routerLink="/login">Switch user</a>`
+**Шаблон** — `app-header.html`:
 
-**Стили:**
-- `.header` — фон `--color-surface`, линия снизу `--border`
-- шапка закреплена сверху и не уезжает при прокрутке: `position: sticky`, `top: 0`, `z-index: 20` (выше карточек и меню назначения)
-- `.header .ld-container` — строка, отступы `--space-3` по вертикали и `--space-6` по горизонтали, промежуток `--space-4`
-- название — вес `--font-weight-bold`
-- ссылка «Switch user» прижата вправо: `margin-left: auto`
+```html
+<header class="header">
+  <div class="ld-container">
+    <span class="brand">LiveDesk</span>
+    <span class="who">{{ who() }}</span>
+    <ld-connection-indicator [state]="connectionState()" />
+    <a class="ld-button switch-user" routerLink="/login">Switch user</a>
+  </div>
+</header>
+```
+
+**Стили** — `app-header.scss`:
+
+```scss
+:host {
+  display: block;
+  // Stays on top while the page scrolls, above cards and the assign menu
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+// Full-width background; the content is centered by .ld-container from base.scss
+.header {
+  background: var(--color-surface);
+  border-bottom: var(--border);
+
+  .ld-container {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-6);
+  }
+}
+
+.brand {
+  font-weight: var(--font-weight-bold);
+}
+
+.who {
+  color: var(--color-ink-muted);
+}
+
+.switch-user {
+  margin-left: auto;
+}
+```
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.19, файл `app/header/app-header.spec.ts`.
+
+**Выполнено 2026-12-18.** Тесты: 1.
 
 ---
 
@@ -1107,34 +1523,126 @@ export class QueuePage {
 - `elapsedMs: this.now() - (ticket.assignedAt ?? this.now())` — сколько тикет в работе
 - `overdue: false` — просрочка бывает только у ожидающих (шаг 6.6)
 
-**Шаблон:**
-- `<ld-app-header />`
-- всё ниже шапки — внутри `<div class="ld-container">` (шаг 7.3)
-- `<main class="board">` из трёх колонок:
-  - `<section class="column" aria-label="Waiting">`:
-    - заголовок `<h2>Waiting <span class="count ld-numeric">{{ waitingViews().length }}</span></h2>`
-    - обёртка карточек `<div class="cards">`, внутри карточки (`@for (view of waitingViews(); track view.ticket.id)`): `<ld-ticket-card [ticket]="view.ticket" [elapsedMs]="view.elapsedMs" [overdue]="view.overdue" />`
-    - пусто (`@empty`): `<p class="empty-note">No one is waiting.</p>`
-  - `<section class="column" aria-label="In progress">` — так же по `inProgressViews()`, заголовок `<h2>In progress …</h2>`; пусто: `<p class="empty-note">No tickets in progress.</p>`
-  - `<aside class="panel" aria-label="Operators">`, заголовок `<h2>Operators</h2>`:
-    - обёртка строк `<div>`, внутри строки (`@for (row of operatorsWithTickets(); track row.operator.id)`): `<ld-operator-row [operator]="row.operator" [ticket]="row.ticket" />`
-    - под строками счётчик: `<p class="closed">Closed <span class="ld-numeric">{{ closedCount() }}</span></p>`
+**Шаблон** — `queue-page.html`:
 
-Счётчик закрытых не растёт дальше 200 (P24), поэтому подпись просто «Closed», без «today».
+```html
+<ld-app-header />
+<div class="ld-container">
+  <main class="board">
+    <section class="column" aria-label="Waiting">
+      <h2>
+        Waiting
+        <span class="count ld-numeric">{{ waitingViews().length }}</span>
+      </h2>
+      <div class="cards">
+        @for (view of waitingViews(); track view.ticket.id) {
+          <ld-ticket-card
+            [ticket]="view.ticket"
+            [elapsedMs]="view.elapsedMs"
+            [overdue]="view.overdue"
+          />
+        } @empty {
+          <p class="empty-note">No one is waiting.</p>
+        }
+      </div>
+    </section>
+    <section class="column" aria-label="In progress">
+      <h2>
+        In progress
+        <span class="count ld-numeric">{{ inProgressViews().length }}</span>
+      </h2>
+      <div class="cards">
+        @for (view of inProgressViews(); track view.ticket.id) {
+          <ld-ticket-card
+            [ticket]="view.ticket"
+            [elapsedMs]="view.elapsedMs"
+            [overdue]="view.overdue"
+          />
+        } @empty {
+          <p class="empty-note">No tickets in progress.</p>
+        }
+      </div>
+    </section>
+    <aside class="panel" aria-label="Operators">
+      <h2>Operators</h2>
+      <div>
+        @for (row of operatorsWithTickets(); track row.operator.id) {
+          <ld-operator-row [operator]="row.operator" [ticket]="row.ticket" />
+        }
+      </div>
+      <p class="closed">
+        Closed <span class="ld-numeric">{{ closedCount() }}</span>
+      </p>
+    </aside>
+  </main>
+</div>
+```
 
-`aria-label` называет колонку для экранного диктора; по нему же тесты находят колонку.
+**Стили** — `queue-page.scss`:
 
-**Стили:**
-- `.board` — сетка `grid-template-columns: 1fr 1fr 320px`, промежуток `--space-6`, отступы `--space-6`, колонки прижаты к верху: `align-items: start`
-- `.column` — сетка с промежутком `--space-2` (заголовок и карточки)
-- `.column h2` — строка, счётчик рядом с названием: `display: flex`, `gap: var(--space-2)`, `align-items: baseline`
-- `.count` — цвет `--color-ink-muted`, вес `--font-weight-regular`
-- `.cards` — сетка с промежутком `--space-2`: карточки списком
-- `.empty-note` — цвет `--color-ink-muted`, без внешних отступов
-- `.panel` — фон `--color-surface`, рамка `--border`, скругление `--radius-m`, отступы `--space-4`
-- `.closed` — отступ сверху `--space-3`, цвет `--color-ink-muted`
-- ширина меньше 1024px — панель операторов уходит под колонки: `grid-template-columns: 1fr 1fr`, у `.panel` — `grid-column: 1 / -1`
-- ширина меньше 720px — одна колонка: `grid-template-columns: 1fr`
+```scss
+.board {
+  display: grid;
+  grid-template-columns: 1fr 1fr 320px;
+  gap: var(--space-6);
+  align-items: start;
+  padding: var(--space-6);
+}
+
+.column {
+  display: grid;
+  gap: var(--space-2);
+
+  h2 {
+    display: flex;
+    gap: var(--space-2);
+    align-items: baseline;
+  }
+}
+
+.count {
+  color: var(--color-ink-muted);
+  font-weight: var(--font-weight-regular);
+}
+
+.cards {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.empty-note {
+  margin: 0;
+  color: var(--color-ink-muted);
+}
+
+.panel {
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-m);
+}
+
+.closed {
+  margin: var(--space-3) 0 0;
+  color: var(--color-ink-muted);
+}
+
+@media (max-width: 1024px) {
+  .board {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .panel {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 720px) {
+  .board {
+    grid-template-columns: 1fr;
+  }
+}
+```
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.20, файл `app/queue/queue-page.spec.ts`.
 
@@ -1169,13 +1677,153 @@ protected assign(ticketId: string, operatorId: string): void
 
 **Метод `assign`:** `this.store.dispatch(QueuePageActions.assignTicket({ ticketId, operatorId }))` (шаг 6.2).
 
-**Обновление шаблона:**
-- между шапкой и `.board`, если `isSupervisor()`, — панель `<div class="toolbar">` с подписью `Assignment` и `<ld-mode-switch [mode]="mode()" [disabled]="!isConnected()" (modeChange)="setMode($event)" />`
-- в карточке ожидающего тикета, если `isSupervisor()`, — между тегами `<ld-ticket-card>` и `</ld-ticket-card>`: `<ld-assign-menu [operators]="operators()" [disabled]="!isConnected()" (assign)="assign(view.ticket.id, $event)" />` (попадает в место для действий)
+**Шаблон** — `queue-page.html`:
+
+```html
+<ld-app-header />
+<div class="ld-container">
+  @if (isSupervisor()) {
+    <div class="toolbar">
+      <span>Assignment</span>
+      <ld-mode-switch
+        [mode]="mode()"
+        [disabled]="!isConnected()"
+        (modeChange)="setMode($event)"
+      />
+    </div>
+  }
+  <main class="board">
+    <section class="column" aria-label="Waiting">
+      <h2>
+        Waiting
+        <span class="count ld-numeric">{{ waitingViews().length }}</span>
+      </h2>
+      <div class="cards">
+        @for (view of waitingViews(); track view.ticket.id) {
+          <ld-ticket-card
+            [ticket]="view.ticket"
+            [elapsedMs]="view.elapsedMs"
+            [overdue]="view.overdue"
+          >
+            @if (isSupervisor()) {
+              <ld-assign-menu
+                [operators]="operators()"
+                [disabled]="!isConnected()"
+                (assign)="assign(view.ticket.id, $event)"
+              />
+            }
+          </ld-ticket-card>
+        } @empty {
+          <p class="empty-note">No one is waiting.</p>
+        }
+      </div>
+    </section>
+    <section class="column" aria-label="In progress">
+      <h2>
+        In progress
+        <span class="count ld-numeric">{{ inProgressViews().length }}</span>
+      </h2>
+      <div class="cards">
+        @for (view of inProgressViews(); track view.ticket.id) {
+          <ld-ticket-card
+            [ticket]="view.ticket"
+            [elapsedMs]="view.elapsedMs"
+            [overdue]="view.overdue"
+          />
+        } @empty {
+          <p class="empty-note">No tickets in progress.</p>
+        }
+      </div>
+    </section>
+    <aside class="panel" aria-label="Operators">
+      <h2>Operators</h2>
+      <div>
+        @for (row of operatorsWithTickets(); track row.operator.id) {
+          <ld-operator-row [operator]="row.operator" [ticket]="row.ticket" />
+        }
+      </div>
+      <p class="closed">
+        Closed <span class="ld-numeric">{{ closedCount() }}</span>
+      </p>
+    </aside>
+  </main>
+</div>
+```
 
 Назначать можно и в режиме `auto`: сервер это разрешает (`docs/messages.md`, раздел 4).
 
-**Стили:** `.toolbar` — строка (`display: flex`, `align-items: center`), отступы `--space-3` сверху и `--space-6` по бокам, снизу 0 — ниже идёт `.board` со своим отступом; промежуток `--space-3`.
+**Стили** — `queue-page.scss`:
+
+```scss
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-6) 0;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: 1fr 1fr 320px;
+  gap: var(--space-6);
+  align-items: start;
+  padding: var(--space-6);
+}
+
+.column {
+  display: grid;
+  gap: var(--space-2);
+
+  h2 {
+    display: flex;
+    gap: var(--space-2);
+    align-items: baseline;
+  }
+}
+
+.count {
+  color: var(--color-ink-muted);
+  font-weight: var(--font-weight-regular);
+}
+
+.cards {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.empty-note {
+  margin: 0;
+  color: var(--color-ink-muted);
+}
+
+.panel {
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-m);
+}
+
+.closed {
+  margin: var(--space-3) 0 0;
+  color: var(--color-ink-muted);
+}
+
+@media (max-width: 1024px) {
+  .board {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .panel {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 720px) {
+  .board {
+    grid-template-columns: 1fr;
+  }
+}
+```
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.21, файл `app/queue/queue-page.spec.ts`.
 
@@ -1226,18 +1874,66 @@ export class OperatorDesk {
 
 **Метод `close`:** `this.store.dispatch(OperatorPanelActions.closeTicket({ ticketId }))` (шаг 6.2).
 
-**Шаблон:**
-- обёртка `<section class="desk">`, заголовок `<h2>Your desk</h2>`
-- пока `synced()` равен `false` — `<p>Loading your desk…</p>`: до снапшота операторов в store нет
-- если `operator()` равен `null` — `<p>Operator not found. Use “Switch user” to choose again.</p>`. Так бывает, если в браузере сохранён оператор, которого нет на сервере.
-- иначе:
-  - `<ld-status-switch [status]="operator().status" [disabled]="!isConnected()" (statusChange)="setStatus($event)" />`
-  - есть `ticket()` — `<ld-ticket-card [ticket]="ticket()" [elapsedMs]="elapsedMs()">`, внутри кнопка `<button class="ld-button ld-button--primary" [disabled]="!isConnected()" (click)="close(ticket().id)">Close ticket</button>`
-  - нет — `<p>No ticket right now. You’ll get the next one automatically or from the supervisor.</p>`
+**Шаблон** — `operator-desk.html`:
 
-**Стили:**
-- `:host` — блок с отступами `--space-6` сверху и по бокам, снизу 0 — ниже идёт `.board`: `display: block`, `padding: var(--space-6) var(--space-6) 0`
-- `.desk` — сетка с промежутком `--space-3` (заголовок, переключатель, карточка), фон `--color-surface`, рамка `--border`, скругление `--radius-m`, отступы `--space-4`, ширина до 480px
+```html
+<section class="desk">
+  <h2>Your desk</h2>
+  @if (!synced()) {
+    <p>Loading your desk…</p>
+  } @else {
+    @if (operator(); as operator) {
+      <ld-status-switch
+        [status]="operator.status"
+        [disabled]="!isConnected()"
+        (statusChange)="setStatus($event)"
+      />
+      @if (ticket(); as ticket) {
+        <ld-ticket-card [ticket]="ticket" [elapsedMs]="elapsedMs()">
+          <button
+            class="ld-button ld-button--primary"
+            [disabled]="!isConnected()"
+            (click)="close(ticket.id)"
+          >
+            Close ticket
+          </button>
+        </ld-ticket-card>
+      } @else {
+        <p>
+          No ticket right now. You’ll get the next one automatically or from the
+          supervisor.
+        </p>
+      }
+    } @else {
+      <p>Operator not found. Use “Switch user” to choose again.</p>
+    }
+  }
+</section>
+```
+
+**Стили** — `operator-desk.scss`:
+
+```scss
+:host {
+  display: block;
+  padding: var(--space-6) var(--space-6) 0;
+}
+
+.desk {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 480px;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: var(--radius-m);
+
+  p {
+    margin: 0;
+    color: var(--color-ink-muted);
+  }
+}
+```
 
 **Обновление `QueuePage`:**
 - в `imports` добавить `OperatorDesk`
@@ -1250,7 +1946,81 @@ protected readonly operatorId = computed(() => {
 });
 ```
 
-- в шаблоне между шапкой и `.board`: `@if (operatorId(); as id) { <ld-operator-desk [operatorId]="id" /> }`
+- шаблон — `queue-page.html`:
+
+```html
+<ld-app-header />
+<div class="ld-container">
+  @if (isSupervisor()) {
+    <div class="toolbar">
+      <span>Assignment</span>
+      <ld-mode-switch
+        [mode]="mode()"
+        [disabled]="!isConnected()"
+        (modeChange)="setMode($event)"
+      />
+    </div>
+  }
+  @if (operatorId(); as id) {
+    <ld-operator-desk [operatorId]="id" />
+  }
+  <main class="board">
+    <section class="column" aria-label="Waiting">
+      <h2>
+        Waiting
+        <span class="count ld-numeric">{{ waitingViews().length }}</span>
+      </h2>
+      <div class="cards">
+        @for (view of waitingViews(); track view.ticket.id) {
+          <ld-ticket-card
+            [ticket]="view.ticket"
+            [elapsedMs]="view.elapsedMs"
+            [overdue]="view.overdue"
+          >
+            @if (isSupervisor()) {
+              <ld-assign-menu
+                [operators]="operators()"
+                [disabled]="!isConnected()"
+                (assign)="assign(view.ticket.id, $event)"
+              />
+            }
+          </ld-ticket-card>
+        } @empty {
+          <p class="empty-note">No one is waiting.</p>
+        }
+      </div>
+    </section>
+    <section class="column" aria-label="In progress">
+      <h2>
+        In progress
+        <span class="count ld-numeric">{{ inProgressViews().length }}</span>
+      </h2>
+      <div class="cards">
+        @for (view of inProgressViews(); track view.ticket.id) {
+          <ld-ticket-card
+            [ticket]="view.ticket"
+            [elapsedMs]="view.elapsedMs"
+            [overdue]="view.overdue"
+          />
+        } @empty {
+          <p class="empty-note">No tickets in progress.</p>
+        }
+      </div>
+    </section>
+    <aside class="panel" aria-label="Operators">
+      <h2>Operators</h2>
+      <div>
+        @for (row of operatorsWithTickets(); track row.operator.id) {
+          <ld-operator-row [operator]="row.operator" [ticket]="row.ticket" />
+        }
+      </div>
+      <p class="closed">
+        Closed <span class="ld-numeric">{{ closedCount() }}</span>
+      </p>
+    </aside>
+  </main>
+</div>
+```
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.22, файл `app/queue/operator-desk.spec.ts`.
 
