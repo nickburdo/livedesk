@@ -4,11 +4,11 @@
 <ng-template #menu>
   <div cdkMenu class="menu">
     @for (operator of available(); track operator.id) {
-    <button cdkMenuItem (cdkMenuItemTriggered)="assign.emit(operator.id)">
-      {{ operator.name }}
-    </button>
+      <button cdkMenuItem (cdkMenuItemTriggered)="assign.emit(operator.id)">
+        {{ operator.name }}
+      </button>
     } @empty {
-    <p class="empty">No free operators</p>
+      <p class="empty">No free operators</p>
     }
   </div>
 </ng-template>
