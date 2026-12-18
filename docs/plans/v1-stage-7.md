@@ -2293,3 +2293,60 @@ export class QueuePage {
 
 **Выполнено 2026-12-18.** Тесты: 1.
 
+---
+
+## 7.25. Мелкие правки после код-ревью.
+
+Файлы — `app/queue/operator-desk.html`, `app/login/login-page.ts`, `.html`, `.scss`, `libs/ui/src/lib/format-duration.ts`.
+
+**Рабочее место оператора** — фраза про следующий тикет только для свободного оператора: на перерыве и офлайн новых тикетов не будет. В `operator-desk.html` ветка «нет тикета» делится на две:
+
+```html
+@if (ticket(); as ticket) {
+  <!-- card with the Close ticket button, unchanged -->
+} @else if (operator.status === 'online') {
+  <p>
+    No ticket right now. You’ll get the next one automatically or from the
+    supervisor.
+  </p>
+} @else {
+  <p>No ticket right now. Go online to get tickets.</p>
+}
+```
+
+**Экран входа** — индикатор соединения рядом с заголовком «Operators»: без сервера юзер видит, почему список не загружается.
+
+`login-page.ts`:
+- в `imports` добавить `ConnectionIndicator`
+- новое поле:
+
+```ts
+protected readonly connectionState = this.store.selectSignal(
+  queueFeature.selectConnectionState,
+);
+```
+
+`login-page.html` — вместо `<h2>Operators</h2>`:
+
+```html
+<div class="operators-title">
+  <h2>Operators</h2>
+  <ld-connection-indicator [state]="connectionState()" />
+</div>
+```
+
+`login-page.scss`:
+
+```scss
+.operators-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+```
+
+**`formatDuration`** — `totalSeconds` уже целое, `Math.floor` для секунд лишний: `const seconds = totalSeconds % 60;`.
+
+**Тесты:** нет (видно в браузере; поведение `formatDuration` не меняется, его тесты из шага 7.11 остаются).
+
+**Выполнено 2026-12-18.**

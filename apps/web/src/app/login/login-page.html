@@ -6,7 +6,10 @@
   >
     Supervisor
   </button>
-  <h2>Operators</h2>
+  <div class="operators-title">
+    <h2>Operators</h2>
+    <ld-connection-indicator [state]="connectionState()" />
+  </div>
   @if (!synced()) {
     <p>Loading operators…</p>
   }

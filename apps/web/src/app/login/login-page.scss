@@ -11,6 +11,12 @@
   justify-self: start;
 }
 
+.operators-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
 .operators {
   display: grid;
   gap: var(--space-2);

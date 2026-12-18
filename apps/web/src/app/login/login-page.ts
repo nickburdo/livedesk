@@ -4,11 +4,11 @@ import { SessionService } from '../session/session.service';
 import { Router } from '@angular/router';
 import { queueFeature } from '@livedesk/queue';
 import { SessionRole } from '@livedesk/models';
-import { StatusBadge } from '@livedesk/ui';
+import { ConnectionIndicator, StatusBadge } from '@livedesk/ui';
 
 @Component({
   selector: 'ld-login-page',
-  imports: [StatusBadge],
+  imports: [StatusBadge, ConnectionIndicator],
   templateUrl: './login-page.html',
   styleUrl: './login-page.scss',
 })
@@ -22,6 +22,9 @@ export class LoginPage {
   );
   protected readonly synced = this.store.selectSignal(
     queueFeature.selectSynced,
+  );
+  protected readonly connectionState = this.store.selectSignal(
+    queueFeature.selectConnectionState,
   );
 
   protected signInAsSupervisor(): void {

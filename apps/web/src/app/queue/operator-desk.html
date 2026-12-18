@@ -19,11 +19,13 @@
             Close ticket
           </button>
         </ld-ticket-card>
-      } @else {
+      } @else if (operator.status === 'online') {
         <p>
           No ticket right now. You’ll get the next one automatically or from the
           supervisor.
         </p>
+      } @else {
+        <p>No ticket right now. Go online to get tickets.</p>
       }
     } @else {
       <p>Operator not found. Use “Switch user” to choose again.</p>
