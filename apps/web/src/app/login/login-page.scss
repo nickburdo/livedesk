@@ -1,0 +1,25 @@
+.login {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 480px;
+  margin: var(--space-8) auto;
+  padding: 0 var(--space-6);
+}
+
+// Keeps its own width instead of stretching across the page
+.supervisor {
+  justify-self: start;
+}
+
+.operators {
+  display: grid;
+  gap: var(--space-2);
+
+  // Name on the left, status badge on the right
+  .ld-button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-2) var(--space-3);
+  }
+}

@@ -1,0 +1,21 @@
+<main class="login">
+  <h1>Who’s at the desk?</h1>
+  <button
+    class="ld-button ld-button--primary supervisor"
+    (click)="signInAsSupervisor()"
+  >
+    Supervisor
+  </button>
+  <h2>Operators</h2>
+  @if (!synced()) {
+    <p>Loading operators…</p>
+  }
+  <div class="operators">
+    @for (operator of operators(); track operator.id) {
+      <button class="ld-button" (click)="signInAsOperator(operator.id)">
+        <span>{{ operator.name }}</span>
+        <ld-status-badge [status]="operator.status" />
+      </button>
+    }
+  </div>
+</main>

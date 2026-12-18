@@ -989,19 +989,26 @@ export class LoginPage {
 **Метод `signInAsOperator`:** `this.signIn({ role: 'operator', operatorId })`.
 
 **Шаблон:**
-- заголовок `<h1>Who’s at the desk?</h1>`
-- кнопка `Supervisor`: `class="ld-button ld-button--primary"`, `(click)="signInAsSupervisor()"`
-- подзаголовок `<h2>Operators</h2>`
-- пока `synced()` равен `false` — `<p>Loading operators…</p>`
-- после снапшота — для каждого оператора (`@for (operator of operators(); track operator.id)`) кнопка `class="ld-button"` с именем и `<ld-status-badge [status]="operator.status" />`, `(click)="signInAsOperator(operator.id)"`
+- обёртка страницы `<main class="login">`, внутри:
+  - заголовок `<h1>Who’s at the desk?</h1>`
+  - кнопка `Supervisor`: `class="ld-button ld-button--primary supervisor"`, `(click)="signInAsSupervisor()"`
+  - подзаголовок `<h2>Operators</h2>`
+  - пока `synced()` равен `false` — `@if (!synced()) { <p>Loading operators…</p> }`
+  - обёртка списка `<div class="operators">`, внутри для каждого оператора (`@for (operator of operators(); track operator.id)`) кнопка `class="ld-button"`, `(click)="signInAsOperator(operator.id)"`; в кнопке два элемента — `<span>{{ operator.name }}</span>` и `<ld-status-badge [status]="operator.status" />`
+
+Имя стоит в `<span>`, чтобы у кнопки было два дочерних элемента: имя прижимается влево, бейдж вправо.
 
 Войти можно и без соединения: роль хранится в браузере, а `session.identify` отправит effect, когда соединение появится (P25).
 
 **Стили:**
-- страница по центру, ширина до 480px, отступ сверху `--space-8`
-- кнопки операторов — колонкой во всю ширину, имя слева, бейдж справа, промежуток `--space-2`
+- `.login` — по центру, ширина до 480px, отступ сверху и снизу `--space-8`, по бокам `--space-6`: `max-width: 480px`, `margin: var(--space-8) auto`, `padding: 0 var(--space-6)`; сетка с промежутком `--space-4`
+- `.supervisor` — не растягивается на всю ширину: `justify-self: start`
+- `.operators` — сетка, кнопки колонкой во всю ширину, промежуток `--space-2`
+- кнопка оператора — строка, имя слева, бейдж справа: `display: flex`, `justify-content: space-between`, `align-items: center`, отступы `--space-2` по вертикали и `--space-3` по горизонтали
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.18, файл `app/login/login-page.spec.ts`.
+
+**Выполнено 2026-12-18.** Тесты: 1.
 
 ---
 
@@ -1104,24 +1111,30 @@ export class QueuePage {
 - `<ld-app-header />`
 - всё ниже шапки — внутри `<div class="ld-container">` (шаг 7.3)
 - `<main class="board">` из трёх колонок:
-  - `<section aria-label="Waiting">`:
-    - заголовок `<h2>Waiting <span class="ld-numeric">{{ waitingViews().length }}</span></h2>`
-    - карточки (`@for (view of waitingViews(); track view.ticket.id)`): `<ld-ticket-card [ticket]="view.ticket" [elapsedMs]="view.elapsedMs" [overdue]="view.overdue" />`
-    - пусто (`@empty`): `<p>No one is waiting.</p>`
-  - `<section aria-label="In progress">` — так же по `inProgressViews()`, заголовок `<h2>In progress …</h2>`; пусто: `<p>No tickets in progress.</p>`
-  - `<aside aria-label="Operators">`, заголовок `<h2>Operators</h2>`:
-    - строки (`@for (row of operatorsWithTickets(); track row.operator.id)`): `<ld-operator-row [operator]="row.operator" [ticket]="row.ticket" />`
-    - под строками счётчик: `Closed <span class="ld-numeric">{{ closedCount() }}</span>`
+  - `<section class="column" aria-label="Waiting">`:
+    - заголовок `<h2>Waiting <span class="count ld-numeric">{{ waitingViews().length }}</span></h2>`
+    - обёртка карточек `<div class="cards">`, внутри карточки (`@for (view of waitingViews(); track view.ticket.id)`): `<ld-ticket-card [ticket]="view.ticket" [elapsedMs]="view.elapsedMs" [overdue]="view.overdue" />`
+    - пусто (`@empty`): `<p class="empty-note">No one is waiting.</p>`
+  - `<section class="column" aria-label="In progress">` — так же по `inProgressViews()`, заголовок `<h2>In progress …</h2>`; пусто: `<p class="empty-note">No tickets in progress.</p>`
+  - `<aside class="panel" aria-label="Operators">`, заголовок `<h2>Operators</h2>`:
+    - обёртка строк `<div>`, внутри строки (`@for (row of operatorsWithTickets(); track row.operator.id)`): `<ld-operator-row [operator]="row.operator" [ticket]="row.ticket" />`
+    - под строками счётчик: `<p class="closed">Closed <span class="ld-numeric">{{ closedCount() }}</span></p>`
 
 Счётчик закрытых не растёт дальше 200 (P24), поэтому подпись просто «Closed», без «today».
 
 `aria-label` называет колонку для экранного диктора; по нему же тесты находят колонку.
 
 **Стили:**
-- `.board` — сетка `grid-template-columns: 1fr 1fr 320px`, промежуток `--space-6`, отступы `--space-6`
-- карточки в колонке — списком с промежутком `--space-2`
-- ширина меньше 1024px — панель операторов уходит под колонки: `grid-template-columns: 1fr 1fr`, панель на всю ширину
-- ширина меньше 720px — одна колонка
+- `.board` — сетка `grid-template-columns: 1fr 1fr 320px`, промежуток `--space-6`, отступы `--space-6`, колонки прижаты к верху: `align-items: start`
+- `.column` — сетка с промежутком `--space-2` (заголовок и карточки)
+- `.column h2` — строка, счётчик рядом с названием: `display: flex`, `gap: var(--space-2)`, `align-items: baseline`
+- `.count` — цвет `--color-ink-muted`, вес `--font-weight-regular`
+- `.cards` — сетка с промежутком `--space-2`: карточки списком
+- `.empty-note` — цвет `--color-ink-muted`, без внешних отступов
+- `.panel` — фон `--color-surface`, рамка `--border`, скругление `--radius-m`, отступы `--space-4`
+- `.closed` — отступ сверху `--space-3`, цвет `--color-ink-muted`
+- ширина меньше 1024px — панель операторов уходит под колонки: `grid-template-columns: 1fr 1fr`, у `.panel` — `grid-column: 1 / -1`
+- ширина меньше 720px — одна колонка: `grid-template-columns: 1fr`
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.20, файл `app/queue/queue-page.spec.ts`.
 
@@ -1162,7 +1175,7 @@ protected assign(ticketId: string, operatorId: string): void
 
 Назначать можно и в режиме `auto`: сервер это разрешает (`docs/messages.md`, раздел 4).
 
-**Стили:** `.toolbar` — строка, отступы `--space-3` по вертикали и `--space-6` по горизонтали, промежуток `--space-3`.
+**Стили:** `.toolbar` — строка (`display: flex`, `align-items: center`), отступы `--space-3` сверху и `--space-6` по бокам, снизу 0 — ниже идёт `.board` со своим отступом; промежуток `--space-3`.
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.21, файл `app/queue/queue-page.spec.ts`.
 
@@ -1222,7 +1235,9 @@ export class OperatorDesk {
   - есть `ticket()` — `<ld-ticket-card [ticket]="ticket()" [elapsedMs]="elapsedMs()">`, внутри кнопка `<button class="ld-button ld-button--primary" [disabled]="!isConnected()" (click)="close(ticket().id)">Close ticket</button>`
   - нет — `<p>No ticket right now. You’ll get the next one automatically or from the supervisor.</p>`
 
-**Стили:** `.desk` — фон `--color-surface`, рамка `--border`, скругление `--radius-m`, отступы `--space-4`, промежуток `--space-3`, ширина до 480px.
+**Стили:**
+- `:host` — блок с отступами `--space-6` сверху и по бокам, снизу 0 — ниже идёт `.board`: `display: block`, `padding: var(--space-6) var(--space-6) 0`
+- `.desk` — сетка с промежутком `--space-3` (заголовок, переключатель, карточка), фон `--color-surface`, рамка `--border`, скругление `--radius-m`, отступы `--space-4`, ширина до 480px
 
 **Обновление `QueuePage`:**
 - в `imports` добавить `OperatorDesk`

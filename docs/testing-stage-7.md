@@ -344,13 +344,15 @@ class Host {
 
 ### Шаг 7.18. Экран входа — `app/login/login-page.spec.ts`
 
+Тест один: то, что видно на экране (загрузка, список операторов, бейджи), проверяется в браузере. Тест ловит ошибку, которую в браузере не видно: если переход случится раньше, чем сохранится роль, guard вернёт юзера на вход. Руками это не заметить — роль уже лежит в localStorage с прошлого входа.
+
 **Подготовка.**
 
-**Идея.** Список операторов экран берёт из настоящего store, тест кладёт туда снапшот. Сервис сессии подменяется объектом со шпионом `signIn`, у роутера шпионом подменяется переход: настоящий переход на `/queue` в тесте не нужен. Важно, что роль сохраняется раньше перехода: иначе guard экрана очереди увидит пустую роль и вернёт юзера на вход.
+**Идея.** Список операторов экран берёт из настоящего store, тест кладёт туда снапшот. Сервис сессии подменяется объектом со шпионом `signIn`, у роутера шпионом подменяется переход: настоящий переход на `/queue` в тесте не нужен.
 
-- Константы операторов (`const ANN = makeOperator({ id: 'op-1', name: 'Ann' })`, `const BOB = makeOperator({ id: 'op-2', name: 'Bob', status: 'break' })`).
+- Константа оператора (`const ANN = makeOperator({ id: 'op-1', name: 'Ann' })`).
 
-- **Функция `prepare()`**, асинхронная, вызывается в начале каждого теста.
+- **Функция `prepare()`**, асинхронная.
 1. Шпион входа (`const signIn = vi.fn()`).
 2. Провайдеры в `TestBed`: store, store очереди, роутер и поддельный сервис сессии (`providers: [provideStore(), provideState(queueFeature), provideRouter([]), { provide: SessionService, useValue: { signIn } }]`).
 3. Store (`const store = TestBed.inject(Store)`).
@@ -359,58 +361,34 @@ class Host {
 6. Элемент компонента (`const host = fixture.nativeElement as HTMLElement`).
 7. Кнопка, текст которой содержит строку (`const button = (text: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.includes(text))`).
 8. Функция `snapshotArrives` — пришёл снапшот с операторами (`const snapshotArrives = async (operators: Operator[]) => { store.dispatch(SocketActions.snapshotReceived({ snapshot: makeSnapshot({ operators }) })); await fixture.whenStable(); }`).
-9. Возвращает `{ host, signIn, navigate, button, snapshotArrives }`.
+9. Возвращает `{ signIn, navigate, button, snapshotArrives }`.
 
-- [ ] **`waits for the snapshot before listing operators`**
-  - Снапшота ещё нет.
-  - Проверить: идёт загрузка (`host.textContent` — `toContain('Loading operators…')`).
-  - Проверить: кнопок операторов нет (`button('Ann')` — `toBeUndefined()`).
-- [ ] **`lists operators from the snapshot`**
-  - Пришёл снапшот с «Ann» и «Bob» (`await snapshotArrives([ANN, BOB])`).
-  - Проверить: обе кнопки есть (`button('Ann')`, `button('Bob')` — `toBeDefined()`).
-  - Проверить: у «Bob» виден статус (`button('Bob')!.textContent` — `toContain('On break')`).
-  - Проверить: загрузки больше нет (`host.textContent` — `not.toContain('Loading operators…')`).
-- [ ] **`choosing an operator signs in and opens the queue`**
-  - Пришёл снапшот, юзер выбирает «Ann» (`await snapshotArrives([ANN, BOB])`, `button('Ann')!.click()`).
+- [x] **`choosing an operator signs in and opens the queue`**
+  - Пришёл снапшот, юзер выбирает «Ann» (`await snapshotArrives([ANN])`, `button('Ann')?.click()`).
   - Проверить: вход оператором (`signIn` — `toHaveBeenCalledWith({ role: 'operator', operatorId: 'op-1' })`).
   - Проверить: переход на очередь (`navigate` — `toHaveBeenCalledWith('/queue')`).
   - Проверить: роль сохранена раньше перехода (`signIn` — `toHaveBeenCalledBefore(navigate)`).
-- [ ] **`choosing supervisor signs in as supervisor`**
-  - Снапшота нет, юзер выбирает «Supervisor» (`button('Supervisor')!.click()`).
-  - Проверить: вход супервайзером (`signIn` — `toHaveBeenCalledWith({ role: 'supervisor' })`).
-  - Проверить: переход на очередь (`navigate` — `toHaveBeenCalledWith('/queue')`).
 
 ### Шаг 7.19. Шапка — `app/header/app-header.spec.ts`
 
+Тест один: подписи и индикатор видны в браузере. Тест ловит падение шапки до снапшота: если в `who` обратиться к имени без проверки, шапка упадёт при перезагрузке страницы оператором. В демо снапшот приходит почти сразу, поэтому руками это не поймать.
+
 **Подготовка.**
 
-**Идея.** Имя оператора и состояние соединения шапка берёт из настоящего store, роль — из сервиса сессии. Тест подставляет сервис с готовой ролью и кладёт в store снапшот и смену соединения.
+**Идея.** Роль шапка берёт из сервиса сессии, имя оператора — из настоящего store. Тест подставляет сервис с ролью оператора и не кладёт снапшот.
 
-- **Функция `prepare(role: SessionRole | null)`**, асинхронная, вызывается в начале каждого теста.
+- **Функция `prepare(role: SessionRole)`**, асинхронная.
 1. Провайдеры в `TestBed`: store, store очереди, роутер (для ссылки) и сервис сессии с этой ролью (`providers: [provideStore(), provideState(queueFeature), provideRouter([]), { provide: SessionService, useValue: { role: signal(role) } }]`).
-2. Store (`const store = TestBed.inject(Store)`).
-3. Компонент (`const fixture = TestBed.createComponent(AppHeader)`), ожидание перерисовки (`await fixture.whenStable()`).
-4. Элемент компонента (`const host = fixture.nativeElement as HTMLElement`).
-5. Функция `dispatch` — экшен и перерисовка (`const dispatch = async (action: Action) => { store.dispatch(action); await fixture.whenStable(); }`).
-6. Возвращает `{ host, dispatch }`.
+2. Компонент (`const fixture = TestBed.createComponent(AppHeader)`), ожидание перерисовки (`await fixture.whenStable()`).
+3. Возвращает элемент компонента (`fixture.nativeElement as HTMLElement`).
 
-- [ ] **`shows the supervisor`**
-  - Вошёл супервайзер (`await prepare({ role: 'supervisor' })`).
-  - Проверить: подпись (`host.textContent` — `toContain('Supervisor')`).
-- [ ] **`shows the operator name from the snapshot`**
-  - Вошёл оператор `op-1`, пришёл снапшот, где его зовут «Ann» (`await prepare({ role: 'operator', operatorId: 'op-1' })`, `await dispatch(SocketActions.snapshotReceived({ snapshot: makeSnapshot({ operators: [makeOperator({ id: 'op-1', name: 'Ann' })] }) }))`).
-  - Проверить: имя (`host.textContent` — `toContain('Ann')`).
 - [ ] **`before the snapshot shows the operator id`**
-  - Вошёл оператор `op-1`, снапшота нет (`await prepare({ role: 'operator', operatorId: 'op-1' })`).
+  - Вошёл оператор `op-1`, снапшота нет (`const host = await prepare({ role: 'operator', operatorId: 'op-1' })`).
   - Проверить: id вместо имени (`host.textContent` — `toContain('op-1')`).
-- [ ] **`shows the connection state`**
-  - Вошёл супервайзер, соединение установлено (`await prepare({ role: 'supervisor' })`, `await dispatch(ConnectionActions.stateChanged({ state: 'connected' }))`).
-  - Проверить: индикатор (`host.textContent` — `toContain('Connected')`).
-- [ ] **`switch user leads to login`**
-  - Вошёл супервайзер (`await prepare({ role: 'supervisor' })`).
-  - Проверить: ссылка ведёт на вход (ссылка с текстом `Switch user` — `getAttribute('href')` равен `'/login'`).
 
 ### Шаги 7.20–7.21. Экран очереди — `app/queue/queue-page.spec.ts`
+
+Тестов пять. То, что видно на экране сразу (тикеты по колонкам, панель операторов, подписи пустых колонок, переключатель режима у супервайзера), проверяется в браузере. Тесты ловят то, что в браузере трудно устроить: время идёт от общего источника, просрочка (руками ждать больше минуты в ручном режиме), чужие кнопки у оператора (руками перелогиниваться), перепутанные `ticketId` и `operatorId`, кнопки без соединения (руками ронять сервер).
 
 **Подготовка.**
 
@@ -418,13 +396,13 @@ class Host {
 
 - Константа «сейчас» (`const NOW = 100_000`).
 
-- **Функция `prepare(role: SessionRole)`**, асинхронная, вызывается в начале каждого теста.
+- **Функция `prepare(role: SessionRole)`**, асинхронная.
 1. Сигнал «сейчас» (`const now = signal(NOW)`).
 2. Провайдеры в `TestBed`: store, store очереди, роутер (для ссылки в шапке), сервис сессии и источник времени (`providers: [provideStore(), provideState(queueFeature), provideRouter([]), { provide: SessionService, useValue: { role: signal(role) } }, { provide: NowService, useValue: { now } }]`).
 3. Store (`const store = TestBed.inject(Store)`) и шпион на отправку экшенов (`const dispatch = vi.spyOn(store, 'dispatch')`).
 4. Компонент (`const fixture = TestBed.createComponent(QueuePage)`), ожидание перерисовки (`await fixture.whenStable()`).
 5. Элемент компонента (`const host = fixture.nativeElement as HTMLElement`).
-6. Колонка по названию (``const column = (label: string) => host.querySelector<HTMLElement>(`[aria-label="${label}"]`)!``).
+6. Колонка по названию; если такой нет — ошибка (`` const column = (label: string) => { const found = host.querySelector<HTMLElement>(`[aria-label="${label}"]`); if (!found) throw new Error(`No column "${label}"`); return found; } ``).
 7. Функция `snapshotArrives` (`const snapshotArrives = async (snapshot: Snapshot) => { store.dispatch(SocketActions.snapshotReceived({ snapshot })); await fixture.whenStable(); }`).
 8. Функция `connect` — соединение установлено (`const connect = async () => { store.dispatch(ConnectionActions.stateChanged({ state: 'connected' })); await fixture.whenStable(); }`).
 9. Кнопка, текст которой равен строке (`const button = (text: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)`).
@@ -434,96 +412,62 @@ class Host {
   - `const SUPERVISOR: SessionRole = { role: 'supervisor' }`
   - `const OPERATOR: SessionRole = { role: 'operator', operatorId: 'op-1' }`
   - ожидающий тикет «Ada», ждёт 65 секунд (`const ADA = makeTicket({ id: 't-1', customerName: 'Ada', createdAt: NOW - 65_000 })`)
-  - тикет «Bea» в работе 30 секунд у `op-1` (`const BEA = makeTicket({ id: 't-2', customerName: 'Bea', status: 'in_progress', assignedOperatorId: 'op-1', assignedAt: NOW - 30_000 })`)
-  - занятый «Ann» с тикетом «Bea» (`const ANN = makeOperator({ id: 'op-1', name: 'Ann', status: 'busy', currentTicketId: 't-2' })`)
   - свободный «Cid» (`const CID = makeOperator({ id: 'op-2', name: 'Cid', status: 'online' })`)
 
 #### Шаг 7.20. Колонки и панель операторов
 
-- [ ] **`tickets go to their columns`**
-  - Супервайзер, снапшот с «Ada» и «Bea» (`await prepare(SUPERVISOR)`, `await snapshotArrives(makeSnapshot({ tickets: [ADA, BEA] }))`).
-  - Проверить: «Ada» в ожидающих и не в работе (`column('Waiting').textContent` — `toContain('Ada')`; `column('In progress').textContent` — `not.toContain('Ada')`).
-  - Проверить: «Bea» в работе (`column('In progress').textContent` — `toContain('Bea')`).
-  - Проверить: счётчик ожидающих (`column('Waiting').querySelector('h2')!.textContent` — `toContain('1')`).
-- [ ] **`cards show times from the shared clock`**
-  - Супервайзер, снапшот с «Ada» и «Bea».
-  - Проверить: ожидание «Ada» (`column('Waiting').textContent` — `toContain('Waiting 1:05')`).
-  - Проверить: время в работе «Bea» (`column('In progress').textContent` — `toContain('In progress 0:30')`).
 - [ ] **`times move with the clock`**
-  - Супервайзер, снапшот с «Ada»; проходит 10 секунд (`now.set(NOW + 10_000)`, `await fixture.whenStable()`).
+  - Супервайзер, снапшот с «Ada» (`await prepare(SUPERVISOR)`, `await snapshotArrives(makeSnapshot({ tickets: [ADA] }))`).
+  - Проверить: ожидание по общему времени (`column('Waiting').textContent` — `toContain('Waiting 1:05')`).
+  - Проходит 10 секунд (`now.set(NOW + 10_000)`, `await fixture.whenStable()`).
   - Проверить: ожидание выросло (`column('Waiting').textContent` — `toContain('Waiting 1:15')`).
 - [ ] **`an overdue ticket is highlighted`**
   - Супервайзер, снапшот с «Ada» (ждёт 65 секунд при пороге 60) и тикетом, который ждёт 1 секунду (`makeTicket({ id: 't-3', createdAt: NOW - 1_000 })`).
   - Проверить: подсвечена одна карточка (`column('Waiting').querySelectorAll('.card.overdue')` — `toHaveLength(1)`), и это «Ada» (её `textContent` содержит `'Ada'`).
-- [ ] **`the operators panel shows operators, their tickets and the closed count`**
-  - Супервайзер, снапшот: «Ann» с тикетом «Bea», «Bea» и один закрытый тикет (`makeSnapshot({ operators: [ANN], tickets: [BEA, makeTicket({ id: 't-4', status: 'closed', closedAt: NOW })] })`).
-  - Проверить: в панели оператор и его тикет (`column('Operators').textContent` содержит `'Ann'` и `'Bea'`).
-  - Проверить: счётчик закрытых (`column('Operators').textContent` — `toContain('Closed 1')`).
-- [ ] **`empty columns say so`**
-  - Супервайзер, пустой снапшот (`await snapshotArrives(makeSnapshot({}))`).
-  - Проверить: подписи пустых колонок (`host.textContent` содержит `'No one is waiting.'` и `'No tickets in progress.'`).
 
 #### Шаг 7.21. Действия супервайзера
 
-- [ ] **`a supervisor sees the mode switch and assign menus`**
-  - Супервайзер, снапшот с «Ada» (`await prepare(SUPERVISOR)`, `await snapshotArrives(makeSnapshot({ tickets: [ADA], operators: [CID] }))`).
-  - Проверить: переключатель режима есть (`host.querySelector('[aria-label="Assignment mode"]')` — `not.toBeNull()`).
-  - Проверить: на карточке «Ada» кнопка «Assign» (`column('Waiting').textContent` — `toContain('Assign')`).
 - [ ] **`an operator sees no supervisor controls`**
-  - Оператор, тот же снапшот (`await prepare(OPERATOR)`, `await snapshotArrives(makeSnapshot({ tickets: [ADA], operators: [CID] }))`).
+  - Оператор, снапшот с «Ada» и «Cid» (`await prepare(OPERATOR)`, `await snapshotArrives(makeSnapshot({ tickets: [ADA], operators: [CID] }))`).
   - Проверить: переключателя режима нет (`host.querySelector('[aria-label="Assignment mode"]')` — `toBeNull()`).
   - Проверить: кнопки «Assign» нет (`button('Assign')` — `toBeUndefined()`).
-- [ ] **`switching the mode dispatches the action`**
-  - Супервайзер, соединение есть, режим `auto`; нажатие «Manual» (`await connect()`, `await snapshotArrives(makeSnapshot({}))`, `button('Manual')!.click()`).
-  - Проверить: экшен смены режима (`dispatch` — `toHaveBeenCalledWith(QueuePageActions.setAssignmentMode({ mode: 'manual' }))`).
 - [ ] **`assigning dispatches the action with the ticket and operator`**
-  - Супервайзер, соединение есть, снапшот с «Ada» и свободным «Cid».
-  - Меню открывается, выбирается «Cid» (`button('Assign')!.click()`, `await fixture.whenStable()`, пункт меню в документе `[role="menuitem"]` с текстом `Cid` — `click()`).
+  - Супервайзер, соединение есть, снапшот с «Ada» и свободным «Cid» (`await prepare(SUPERVISOR)`, `await connect()`, `await snapshotArrives(makeSnapshot({ tickets: [ADA], operators: [CID] }))`).
+  - Меню открывается, выбирается «Cid» (`button('Assign')?.click()`, `await fixture.whenStable()`, пункт меню в документе `[role="menuitem"]` с текстом `Cid` — `click()`).
   - Проверить: экшен назначения (`dispatch` — `toHaveBeenCalledWith(QueuePageActions.assignTicket({ ticketId: 't-1', operatorId: 'op-2' }))`).
 - [ ] **`without a connection supervisor controls are off`**
-  - Супервайзер, соединения нет, снапшот с «Ada» и «Cid».
-  - Проверить: кнопки режима выключены (`button('Auto')!.disabled` и `button('Manual')!.disabled` — `true`).
-  - Проверить: «Assign» выключена (`button('Assign')!.disabled` — `true`).
+  - Супервайзер, соединения нет, снапшот с «Ada» и «Cid» (`await prepare(SUPERVISOR)`, `await snapshotArrives(...)`, без `connect()`).
+  - Проверить: кнопки режима выключены (`button('Auto')?.disabled` и `button('Manual')?.disabled` — `true`).
+  - Проверить: «Assign» выключена (`button('Assign')?.disabled` — `true`).
 
 ### Шаг 7.22. Рабочее место оператора — `app/queue/operator-desk.spec.ts`
 
+Тестов три. Свой тикет, время в работе, нажатия «Close ticket» и смену статуса видно в браузере с первого нажатия. Тесты ловят то, что руками трудно устроить: «Operator not found», мелькающее до снапшота; кнопки без соединения (руками ронять сервер); устаревшую роль в localStorage.
+
 **Подготовка.**
 
-**Идея.** Как у экрана очереди: настоящий store, источник времени с сигналом, шпион на `store.dispatch`. Компоненту нужен только id оператора, он задаётся входом.
+**Идея.** Как у экрана очереди: настоящий store и источник времени с сигналом. Компоненту нужен только id оператора, он задаётся входом.
 
 - Константа «сейчас» (`const NOW = 100_000`).
 - Константы: тикет «Ada» в работе 30 секунд (`const ADA = makeTicket({ id: 't-1', customerName: 'Ada', status: 'in_progress', assignedOperatorId: 'op-1', assignedAt: NOW - 30_000 })`); занятый оператор с этим тикетом (`const BUSY = makeOperator({ id: 'op-1', status: 'busy', currentTicketId: 't-1' })`); свободный оператор (`const FREE = makeOperator({ id: 'op-1', status: 'online' })`).
 
-- **Функция `prepare(operatorId = 'op-1')`**, асинхронная, вызывается в начале каждого теста.
+- **Функция `prepare(operatorId = 'op-1')`**, асинхронная.
 1. Провайдеры в `TestBed`: store, store очереди и источник времени (`providers: [provideStore(), provideState(queueFeature), { provide: NowService, useValue: { now: signal(NOW) } }]`).
-2. Store (`const store = TestBed.inject(Store)`) и шпион (`const dispatch = vi.spyOn(store, 'dispatch')`).
+2. Store (`const store = TestBed.inject(Store)`).
 3. Компонент (`const fixture = TestBed.createComponent(OperatorDesk)`), вход (`fixture.componentRef.setInput('operatorId', operatorId)`), ожидание перерисовки (`await fixture.whenStable()`).
 4. Элемент компонента (`const host = fixture.nativeElement as HTMLElement`).
-5. Функции `snapshotArrives`, `connect`, `button` — как в шагах 7.20–7.21.
-6. Возвращает `{ dispatch, host, snapshotArrives, connect, button }`.
+5. Функции `snapshotArrives` и `button` — как в шагах 7.20–7.21.
+6. Возвращает `{ host, snapshotArrives, button }`.
 
 - [ ] **`before the snapshot shows loading`**
   - Снапшота нет (`await prepare()`).
   - Проверить: загрузка (`host.textContent` — `toContain('Loading your desk…')`).
   - Проверить: сообщения «не найден» нет (`host.textContent` — `not.toContain('Operator not found')`).
-- [ ] **`shows the operator's ticket with time in work`**
-  - Снапшот: оператор занят тикетом «Ada» (`await snapshotArrives(makeSnapshot({ operators: [BUSY], tickets: [ADA] }))`).
-  - Проверить: тикет и время (`host.textContent` содержит `'Ada'` и `'In progress 0:30'`).
-  - Проверить: кнопка закрытия есть (`button('Close ticket')` — `toBeDefined()`).
-- [ ] **`without a ticket says so`**
-  - Снапшот: оператор свободен (`await snapshotArrives(makeSnapshot({ operators: [FREE] }))`).
-  - Проверить: подпись (`host.textContent` — `toContain('No ticket right now.')`).
-  - Проверить: кнопки закрытия нет (`button('Close ticket')` — `toBeUndefined()`).
-- [ ] **`closing dispatches the action`**
-  - Соединение есть, оператор занят тикетом «Ada»; нажатие «Close ticket» (`await connect()`, снапшот, `button('Close ticket')!.click()`).
-  - Проверить: экшен закрытия (`dispatch` — `toHaveBeenCalledWith(OperatorPanelActions.closeTicket({ ticketId: 't-1' }))`).
-- [ ] **`changing status dispatches the action`**
-  - Соединение есть, оператор свободен; нажатие «On break» (`await connect()`, снапшот с `FREE`, `button('On break')!.click()`).
-  - Проверить: экшен смены статуса (`dispatch` — `toHaveBeenCalledWith(OperatorPanelActions.setStatus({ status: 'break' }))`).
 - [ ] **`without a connection actions are off`**
-  - Соединения нет, оператор занят тикетом «Ada» (снапшот с `BUSY` и `ADA`).
-  - Проверить: закрыть нельзя (`button('Close ticket')!.disabled` — `true`).
-  - Проверить: статус сменить нельзя (`button('Online')!.disabled` — `true`).
+  - Соединения нет, оператор занят тикетом «Ada» (`await prepare()`, `await snapshotArrives(makeSnapshot({ operators: [BUSY], tickets: [ADA] }))`).
+  - Проверить: закрыть нельзя (`button('Close ticket')?.disabled` — `true`).
+  - Оператор освобождается (`await snapshotArrives(makeSnapshot({ operators: [FREE] }))`).
+  - Проверить: статус сменить нельзя (`button('On break')?.disabled` — `true`). Статус проверяется у свободного оператора: у занятого переключатель выключен и так, и проверка не заметила бы, что соединение не учтено.
 - [ ] **`an unknown operator is reported`**
-  - Компонент для оператора `op-9`, которого нет в снапшоте (`await prepare('op-9')`, снапшот с `FREE`).
+  - Компонент для оператора `op-9`, которого нет в снапшоте (`await prepare('op-9')`, `await snapshotArrives(makeSnapshot({ operators: [FREE] }))`).
   - Проверить: сообщение (`host.textContent` — `toContain('Operator not found.')`).
