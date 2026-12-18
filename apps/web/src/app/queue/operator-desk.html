@@ -1,0 +1,32 @@
+<section class="desk">
+  <h2>Your desk</h2>
+  @if (!synced()) {
+    <p>Loading your desk…</p>
+  } @else {
+    @if (operator(); as operator) {
+      <ld-status-switch
+        [status]="operator.status"
+        [disabled]="!isConnected()"
+        (statusChange)="setStatus($event)"
+      />
+      @if (ticket(); as ticket) {
+        <ld-ticket-card [ticket]="ticket" [elapsedMs]="elapsedMs()">
+          <button
+            class="ld-button ld-button--primary"
+            [disabled]="!isConnected()"
+            (click)="close(ticket.id)"
+          >
+            Close ticket
+          </button>
+        </ld-ticket-card>
+      } @else {
+        <p>
+          No ticket right now. You’ll get the next one automatically or from the
+          supervisor.
+        </p>
+      }
+    } @else {
+      <p>Operator not found. Use “Switch user” to choose again.</p>
+    }
+  }
+</section>

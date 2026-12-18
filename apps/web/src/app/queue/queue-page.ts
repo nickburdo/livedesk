@@ -9,6 +9,7 @@ import {
 } from '@livedesk/queue';
 import { AssignMenu, ModeSwitch, OperatorRow, TicketCard } from '@livedesk/ui';
 import { AppHeader } from '../header/app-header';
+import { OperatorDesk } from './operator-desk';
 import { NowService } from '../time/now.service';
 import { SessionService } from '../session/session.service';
 
@@ -20,7 +21,14 @@ interface TicketView {
 
 @Component({
   selector: 'ld-queue-page',
-  imports: [AppHeader, TicketCard, OperatorRow, ModeSwitch, AssignMenu],
+  imports: [
+    AppHeader,
+    TicketCard,
+    OperatorRow,
+    ModeSwitch,
+    AssignMenu,
+    OperatorDesk,
+  ],
   templateUrl: './queue-page.html',
   styleUrl: './queue-page.scss',
 })
@@ -45,6 +53,10 @@ export class QueuePage {
   protected readonly isSupervisor = computed(
     () => this.role()?.role === 'supervisor',
   );
+  protected readonly operatorId = computed(() => {
+    const role = this.role();
+    return role?.role === 'operator' ? role.operatorId : null;
+  });
   protected readonly mode = this.store.selectSignal(
     queueFeature.selectAssignmentMode,
   );

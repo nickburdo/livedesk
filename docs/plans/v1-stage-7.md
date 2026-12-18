@@ -2228,6 +2228,8 @@ export class QueuePage {
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.22, файл `app/queue/operator-desk.spec.ts`.
 
+**Выполнено 2026-12-18.** Тесты: 3.
+
 ---
 
 ## 7.23. Ручная проверка.

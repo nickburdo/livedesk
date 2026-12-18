@@ -10,6 +10,9 @@
       />
     </div>
   }
+  @if (operatorId(); as id) {
+    <ld-operator-desk [operatorId]="id" />
+  }
   <main class="board">
     <section class="column" aria-label="Waiting">
       <h2>

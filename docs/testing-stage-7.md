@@ -459,15 +459,15 @@ class Host {
 5. Функции `snapshotArrives` и `button` — как в шагах 7.20–7.21.
 6. Возвращает `{ host, snapshotArrives, button }`.
 
-- [ ] **`before the snapshot shows loading`**
+- [x] **`before the snapshot shows loading`**
   - Снапшота нет (`await prepare()`).
   - Проверить: загрузка (`host.textContent` — `toContain('Loading your desk…')`).
   - Проверить: сообщения «не найден» нет (`host.textContent` — `not.toContain('Operator not found')`).
-- [ ] **`without a connection actions are off`**
+- [x] **`without a connection actions are off`**
   - Соединения нет, оператор занят тикетом «Ada» (`await prepare()`, `await snapshotArrives(makeSnapshot({ operators: [BUSY], tickets: [ADA] }))`).
   - Проверить: закрыть нельзя (`button('Close ticket')?.disabled` — `true`).
   - Оператор освобождается (`await snapshotArrives(makeSnapshot({ operators: [FREE] }))`).
   - Проверить: статус сменить нельзя (`button('On break')?.disabled` — `true`). Статус проверяется у свободного оператора: у занятого переключатель выключен и так, и проверка не заметила бы, что соединение не учтено.
-- [ ] **`an unknown operator is reported`**
+- [x] **`an unknown operator is reported`**
   - Компонент для оператора `op-9`, которого нет в снапшоте (`await prepare('op-9')`, `await snapshotArrives(makeSnapshot({ operators: [FREE] }))`).
   - Проверить: сообщение (`host.textContent` — `toContain('Operator not found.')`).
