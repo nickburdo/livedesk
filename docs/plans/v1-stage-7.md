@@ -1483,19 +1483,23 @@ export class AppHeader {
 
 **Описание:** `docs/how-it-works.md`, раздел 7, «Экран очереди»; P19, P24.
 
-**Интерфейс `TicketView`** — тикет и посчитанное для карточки время:
+**Код** — `queue-page.ts`:
 
 ```ts
+import { Component, computed, inject } from '@angular/core';
+import { Store } from '@ngrx/store';
+import { Ticket } from '@livedesk/models';
+import { isOverdue, queueFeature, waitingMs } from '@livedesk/queue';
+import { OperatorRow, TicketCard } from '@livedesk/ui';
+import { AppHeader } from '../header/app-header';
+import { NowService } from '../time/now.service';
+
 interface TicketView {
   readonly ticket: Ticket;
   readonly elapsedMs: number;
   readonly overdue: boolean;
 }
-```
 
-**Класс `QueuePage`** — заменяет заготовку из шага 7.7.
-
-```ts
 @Component({
   selector: 'ld-queue-page',
   imports: [AppHeader, TicketCard, OperatorRow],
@@ -1505,23 +1509,41 @@ interface TicketView {
 export class QueuePage {
   private readonly store = inject(Store);
   private readonly now = inject(NowService).now;
-  private readonly waiting = this.store.selectSignal(queueFeature.selectWaitingTickets);
-  private readonly inProgress = this.store.selectSignal(queueFeature.selectInProgressTickets);
+  private readonly waiting = this.store.selectSignal(
+    queueFeature.selectWaitingTickets,
+  );
+  private readonly inProgress = this.store.selectSignal(
+    queueFeature.selectInProgressTickets,
+  );
 
-  protected readonly operatorsWithTickets = this.store.selectSignal(queueFeature.selectOperatorsWithTickets);
-  protected readonly closedCount = this.store.selectSignal(queueFeature.selectClosedCount);
-  protected readonly waitingViews = computed<TicketView[]>(...);
-  protected readonly inProgressViews = computed<TicketView[]>(...);
+  protected readonly operatorsWithTickets = this.store.selectSignal(
+    queueFeature.selectOperatorsWithTickets,
+  );
+  protected readonly closedCount = this.store.selectSignal(
+    queueFeature.selectClosedCount,
+  );
+
+  protected readonly waitingViews = computed<TicketView[]>(() => {
+    const now = this.now();
+    return this.waiting().map((ticket) => ({
+      ticket,
+      elapsedMs: waitingMs(ticket, now),
+      overdue: isOverdue(ticket, now),
+    }));
+  });
+
+  protected readonly inProgressViews = computed<TicketView[]>(() => {
+    const now = this.now();
+    return this.inProgress().map((ticket) => ({
+      ticket,
+      elapsedMs: now - (ticket.assignedAt ?? now),
+      overdue: false,
+    }));
+  });
 }
 ```
 
-**Сигнал `waitingViews`** — для каждого тикета из `waiting()`:
-- `elapsedMs: waitingMs(ticket, this.now())` (шаг 6.6)
-- `overdue: isOverdue(ticket, this.now())` (шаг 6.6)
-
-**Сигнал `inProgressViews`** — для каждого тикета из `inProgress()`:
-- `elapsedMs: this.now() - (ticket.assignedAt ?? this.now())` — сколько тикет в работе
-- `overdue: false` — просрочка бывает только у ожидающих (шаг 6.6)
+Время ожидания и просрочку считают функции `waitingMs` и `isOverdue` (шаг 6.6); просрочка бывает только у ожидающих тикетов.
 
 **Шаблон** — `queue-page.html`:
 
@@ -1646,6 +1668,8 @@ export class QueuePage {
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.20, файл `app/queue/queue-page.spec.ts`.
 
+**Выполнено 2026-12-18.** Тесты: 2.
+
 ---
 
 ## 7.21. Действия супервайзера.
@@ -1654,28 +1678,95 @@ export class QueuePage {
 
 **Описание:** P15.
 
-**Обновление класса `QueuePage`:**
-- в `imports` добавить `ModeSwitch` (шаг 7.15) и `AssignMenu` (шаг 7.16)
-- новые поля:
+**Код** — `queue-page.ts`:
 
 ```ts
-private readonly role = inject(SessionService).role;
-protected readonly isSupervisor = computed(() => this.role()?.role === 'supervisor');
-protected readonly mode = this.store.selectSignal(queueFeature.selectAssignmentMode);
-protected readonly isConnected = this.store.selectSignal(queueFeature.selectIsConnected);
-protected readonly operators = this.store.selectSignal(queueFeature.selectAllOperators);
+import { Component, computed, inject } from '@angular/core';
+import { Store } from '@ngrx/store';
+import { AssignmentMode, Ticket } from '@livedesk/models';
+import {
+  isOverdue,
+  QueuePageActions,
+  queueFeature,
+  waitingMs,
+} from '@livedesk/queue';
+import { AssignMenu, ModeSwitch, OperatorRow, TicketCard } from '@livedesk/ui';
+import { AppHeader } from '../header/app-header';
+import { NowService } from '../time/now.service';
+import { SessionService } from '../session/session.service';
+
+interface TicketView {
+  readonly ticket: Ticket;
+  readonly elapsedMs: number;
+  readonly overdue: boolean;
+}
+
+@Component({
+  selector: 'ld-queue-page',
+  imports: [AppHeader, TicketCard, OperatorRow, ModeSwitch, AssignMenu],
+  templateUrl: './queue-page.html',
+  styleUrl: './queue-page.scss',
+})
+export class QueuePage {
+  private readonly store = inject(Store);
+  private readonly now = inject(NowService).now;
+  private readonly role = inject(SessionService).role;
+  private readonly waiting = this.store.selectSignal(
+    queueFeature.selectWaitingTickets,
+  );
+  private readonly inProgress = this.store.selectSignal(
+    queueFeature.selectInProgressTickets,
+  );
+
+  protected readonly operatorsWithTickets = this.store.selectSignal(
+    queueFeature.selectOperatorsWithTickets,
+  );
+  protected readonly closedCount = this.store.selectSignal(
+    queueFeature.selectClosedCount,
+  );
+
+  protected readonly isSupervisor = computed(
+    () => this.role()?.role === 'supervisor',
+  );
+  protected readonly mode = this.store.selectSignal(
+    queueFeature.selectAssignmentMode,
+  );
+  protected readonly isConnected = this.store.selectSignal(
+    queueFeature.selectIsConnected,
+  );
+  protected readonly operators = this.store.selectSignal(
+    queueFeature.selectAllOperators,
+  );
+
+  protected readonly waitingViews = computed<TicketView[]>(() => {
+    const now = this.now();
+    return this.waiting().map((ticket) => ({
+      ticket,
+      elapsedMs: waitingMs(ticket, now),
+      overdue: isOverdue(ticket, now),
+    }));
+  });
+
+  protected readonly inProgressViews = computed<TicketView[]>(() => {
+    const now = this.now();
+    return this.inProgress().map((ticket) => ({
+      ticket,
+      elapsedMs: now - (ticket.assignedAt ?? now),
+      overdue: false,
+    }));
+  });
+
+  protected setMode(mode: AssignmentMode): void {
+    this.store.dispatch(QueuePageActions.setAssignmentMode({ mode }));
+  }
+
+  protected assign(ticketId: string, operatorId: string): void {
+    this.store.dispatch(
+      QueuePageActions.assignTicket({ ticketId, operatorId }),
+    );
+  }
+}
 ```
-
-- новые методы:
-
-```ts
-protected setMode(mode: AssignmentMode): void
-protected assign(ticketId: string, operatorId: string): void
-```
-
-**Метод `setMode`:** `this.store.dispatch(QueuePageActions.setAssignmentMode({ mode }))` (шаг 6.2).
-
-**Метод `assign`:** `this.store.dispatch(QueuePageActions.assignTicket({ ticketId, operatorId }))` (шаг 6.2).
 
 **Шаблон** — `queue-page.html`:
 
@@ -1835,9 +1926,16 @@ protected assign(ticketId: string, operatorId: string): void
 
 **Описание:** `docs/how-it-works.md`, раздел 7, «Экран очереди»; P15.
 
-**Класс `OperatorDesk`** — свой тикет и свой статус.
+**Код** — `operator-desk.ts`:
 
 ```ts
+import { Component, computed, inject, input } from '@angular/core';
+import { Store } from '@ngrx/store';
+import { Ticket } from '@livedesk/models';
+import { OperatorPanelActions, queueFeature } from '@livedesk/queue';
+import { SettableStatus, StatusSwitch, TicketCard } from '@livedesk/ui';
+import { NowService } from '../time/now.service';
+
 @Component({
   selector: 'ld-operator-desk',
   imports: [TicketCard, StatusSwitch],
@@ -1849,30 +1947,43 @@ export class OperatorDesk {
 
   private readonly store = inject(Store);
   private readonly now = inject(NowService).now;
-  private readonly operators = this.store.selectSignal(queueFeature.selectOperatorEntities);
-  private readonly tickets = this.store.selectSignal(queueFeature.selectTicketEntities);
+  private readonly operators = this.store.selectSignal(
+    queueFeature.selectOperatorEntities,
+  );
+  private readonly tickets = this.store.selectSignal(
+    queueFeature.selectTicketEntities,
+  );
 
-  protected readonly isConnected = this.store.selectSignal(queueFeature.selectIsConnected);
-  protected readonly synced = this.store.selectSignal(queueFeature.selectSynced);
-  protected readonly operator = computed(() => this.operators()[this.operatorId()] ?? null);
-  protected readonly ticket = computed<Ticket | null>(...);
-  protected readonly elapsedMs = computed(...);
+  protected readonly isConnected = this.store.selectSignal(
+    queueFeature.selectIsConnected,
+  );
+  protected readonly synced = this.store.selectSignal(
+    queueFeature.selectSynced,
+  );
+  protected readonly operator = computed(
+    () => this.operators()[this.operatorId()] ?? null,
+  );
+  protected readonly ticket = computed<Ticket | null>(() => {
+    const ticketId = this.operator()?.currentTicketId;
+    if (!ticketId) return null;
+    return this.tickets()[ticketId] ?? null;
+  });
+  protected readonly elapsedMs = computed(() => {
+    const now = this.now();
+    return now - (this.ticket()?.assignedAt ?? now);
+  });
 
-  protected setStatus(status: SettableStatus): void
-  protected close(ticketId: string): void
+  protected setStatus(status: SettableStatus): void {
+    this.store.dispatch(OperatorPanelActions.setStatus({ status }));
+  }
+
+  protected close(ticketId: string): void {
+    this.store.dispatch(OperatorPanelActions.closeTicket({ ticketId }));
+  }
 }
 ```
 
-**Сигнал `ticket`:**
-- id тикета: `this.operator()?.currentTicketId`
-- id нет — `null`
-- иначе — `this.tickets()[id] ?? null`
-
-**Сигнал `elapsedMs`:** `this.now() - (this.ticket()?.assignedAt ?? this.now())` — сколько тикет в работе.
-
-**Метод `setStatus`:** `this.store.dispatch(OperatorPanelActions.setStatus({ status }))` (шаг 6.2). `SettableStatus` (шаг 7.14) и `SettableOperatorStatus` (шаг 6.2) — один и тот же тип.
-
-**Метод `close`:** `this.store.dispatch(OperatorPanelActions.closeTicket({ ticketId }))` (шаг 6.2).
+`SettableStatus` (шаг 7.14) и `SettableOperatorStatus` (шаг 6.2) — один и тот же тип.
 
 **Шаблон** — `operator-desk.html`:
 
@@ -1935,18 +2046,109 @@ export class OperatorDesk {
 }
 ```
 
-**Обновление `QueuePage`:**
-- в `imports` добавить `OperatorDesk`
-- новое поле:
+**Код** — `queue-page.ts`:
 
 ```ts
-protected readonly operatorId = computed(() => {
-  const role = this.role();
-  return role?.role === 'operator' ? role.operatorId : null;
-});
+import { Component, computed, inject } from '@angular/core';
+import { Store } from '@ngrx/store';
+import { AssignmentMode, Ticket } from '@livedesk/models';
+import {
+  isOverdue,
+  QueuePageActions,
+  queueFeature,
+  waitingMs,
+} from '@livedesk/queue';
+import { AssignMenu, ModeSwitch, OperatorRow, TicketCard } from '@livedesk/ui';
+import { AppHeader } from '../header/app-header';
+import { OperatorDesk } from './operator-desk';
+import { NowService } from '../time/now.service';
+import { SessionService } from '../session/session.service';
+
+interface TicketView {
+  readonly ticket: Ticket;
+  readonly elapsedMs: number;
+  readonly overdue: boolean;
+}
+
+@Component({
+  selector: 'ld-queue-page',
+  imports: [
+    AppHeader,
+    TicketCard,
+    OperatorRow,
+    ModeSwitch,
+    AssignMenu,
+    OperatorDesk,
+  ],
+  templateUrl: './queue-page.html',
+  styleUrl: './queue-page.scss',
+})
+export class QueuePage {
+  private readonly store = inject(Store);
+  private readonly now = inject(NowService).now;
+  private readonly role = inject(SessionService).role;
+  private readonly waiting = this.store.selectSignal(
+    queueFeature.selectWaitingTickets,
+  );
+  private readonly inProgress = this.store.selectSignal(
+    queueFeature.selectInProgressTickets,
+  );
+
+  protected readonly operatorsWithTickets = this.store.selectSignal(
+    queueFeature.selectOperatorsWithTickets,
+  );
+  protected readonly closedCount = this.store.selectSignal(
+    queueFeature.selectClosedCount,
+  );
+
+  protected readonly isSupervisor = computed(
+    () => this.role()?.role === 'supervisor',
+  );
+  protected readonly operatorId = computed(() => {
+    const role = this.role();
+    return role?.role === 'operator' ? role.operatorId : null;
+  });
+  protected readonly mode = this.store.selectSignal(
+    queueFeature.selectAssignmentMode,
+  );
+  protected readonly isConnected = this.store.selectSignal(
+    queueFeature.selectIsConnected,
+  );
+  protected readonly operators = this.store.selectSignal(
+    queueFeature.selectAllOperators,
+  );
+
+  protected readonly waitingViews = computed<TicketView[]>(() => {
+    const now = this.now();
+    return this.waiting().map((ticket) => ({
+      ticket,
+      elapsedMs: waitingMs(ticket, now),
+      overdue: isOverdue(ticket, now),
+    }));
+  });
+
+  protected readonly inProgressViews = computed<TicketView[]>(() => {
+    const now = this.now();
+    return this.inProgress().map((ticket) => ({
+      ticket,
+      elapsedMs: now - (ticket.assignedAt ?? now),
+      overdue: false,
+    }));
+  });
+
+  protected setMode(mode: AssignmentMode): void {
+    this.store.dispatch(QueuePageActions.setAssignmentMode({ mode }));
+  }
+
+  protected assign(ticketId: string, operatorId: string): void {
+    this.store.dispatch(
+      QueuePageActions.assignTicket({ ticketId, operatorId }),
+    );
+  }
+}
 ```
 
-- шаблон — `queue-page.html`:
+**Шаблон** — `queue-page.html`:
 
 ```html
 <ld-app-header />

@@ -416,12 +416,12 @@ class Host {
 
 #### Шаг 7.20. Колонки и панель операторов
 
-- [ ] **`times move with the clock`**
+- [x] **`times move with the clock`**
   - Супервайзер, снапшот с «Ada» (`await prepare(SUPERVISOR)`, `await snapshotArrives(makeSnapshot({ tickets: [ADA] }))`).
   - Проверить: ожидание по общему времени (`column('Waiting').textContent` — `toContain('Waiting 1:05')`).
   - Проходит 10 секунд (`now.set(NOW + 10_000)`, `await fixture.whenStable()`).
   - Проверить: ожидание выросло (`column('Waiting').textContent` — `toContain('Waiting 1:15')`).
-- [ ] **`an overdue ticket is highlighted`**
+- [x] **`an overdue ticket is highlighted`**
   - Супервайзер, снапшот с «Ada» (ждёт 65 секунд при пороге 60) и тикетом, который ждёт 1 секунду (`makeTicket({ id: 't-3', createdAt: NOW - 1_000 })`).
   - Проверить: подсвечена одна карточка (`column('Waiting').querySelectorAll('.card.overdue')` — `toHaveLength(1)`), и это «Ada» (её `textContent` содержит `'Ada'`).
 

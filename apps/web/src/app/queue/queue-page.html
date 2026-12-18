@@ -1,0 +1,50 @@
+<ld-app-header />
+<div class="ld-container">
+  <main class="board">
+    <section class="column" aria-label="Waiting">
+      <h2>
+        Waiting
+        <span class="count ld-numeric">{{ waitingViews().length }}</span>
+      </h2>
+      <div class="cards">
+        @for (view of waitingViews(); track view.ticket.id) {
+          <ld-ticket-card
+            [ticket]="view.ticket"
+            [elapsedMs]="view.elapsedMs"
+            [overdue]="view.overdue"
+          />
+        } @empty {
+          <p class="empty-note">No one is waiting.</p>
+        }
+      </div>
+    </section>
+    <section class="column" aria-label="In progress">
+      <h2>
+        In progress
+        <span class="count ld-numeric">{{ inProgressViews().length }}</span>
+      </h2>
+      <div class="cards">
+        @for (view of inProgressViews(); track view.ticket.id) {
+          <ld-ticket-card
+            [ticket]="view.ticket"
+            [elapsedMs]="view.elapsedMs"
+            [overdue]="view.overdue"
+          />
+        } @empty {
+          <p class="empty-note">No tickets in progress.</p>
+        }
+      </div>
+    </section>
+    <aside class="panel" aria-label="Operators">
+      <h2>Operators</h2>
+      <div>
+        @for (row of operatorsWithTickets(); track row.operator.id) {
+          <ld-operator-row [operator]="row.operator" [ticket]="row.ticket" />
+        }
+      </div>
+      <p class="closed">
+        Closed <span class="ld-numeric">{{ closedCount() }}</span>
+      </p>
+    </aside>
+  </main>
+</div>
