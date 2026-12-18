@@ -471,3 +471,14 @@ class Host {
 - [x] **`an unknown operator is reported`**
   - Компонент для оператора `op-9`, которого нет в снапшоте (`await prepare('op-9')`, `await snapshotArrives(makeSnapshot({ operators: [FREE] }))`).
   - Проверить: сообщение (`host.textContent` — `toContain('Operator not found.')`).
+
+### Шаг 7.24. Меню назначения без соединения — `lib/assign-menu/assign-menu.spec.ts`
+
+Подготовка — из шага 7.16; `prepare` дополнительно возвращает `fixture`, чтобы тест мог сменить вход после открытия меню.
+
+- [x] **`an open menu turns off when the connection drops`**
+  - Меню с «Ann» открывается (`await prepare([ANN])`, `await openMenu()`).
+  - Соединение пропадает (`fixture.componentRef.setInput('disabled', true)`, `await fixture.whenStable()`).
+  - Пункт меню; если меню закрылось — ошибка (`const [item] = menuItems()`, `if (!item) throw new Error('The menu closed')`), нажатие (`item.click()`).
+  - Проверить: пункт выключен (`item.getAttribute('aria-disabled')` — `toBe('true')`).
+  - Проверить: ничего не отправлено (`emitted` — `toEqual([])`).

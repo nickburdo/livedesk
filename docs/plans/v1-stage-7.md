@@ -2256,3 +2256,40 @@ export class QueuePage {
 **Тесты:** нет (ручная проверка).
 
 **Выполнено 2026-12-18.** Этап 7 завершён.
+
+---
+
+## 7.24. Меню назначения выключается вместе с соединением.
+
+Найдено на код-ревью этапа 7. Файлы — `lib/assign-menu/assign-menu.html`, `.scss`, `.spec.ts`.
+
+**Описание:** P15.
+
+**Ошибка:** `disabled` выключает только кнопку «Assign». Если меню уже открыто и соединение пропало, пункты меню остаются рабочими: выбор оператора отправляет команду, которую транспорт без соединения выбрасывает, и юзер ничего не видит.
+
+**Шаблон** — `assign-menu.html`, пункт меню:
+
+```html
+<button
+  cdkMenuItem
+  [cdkMenuItemDisabled]="disabled()"
+  (cdkMenuItemTriggered)="assign.emit(operator.id)"
+>
+  {{ operator.name }}
+</button>
+```
+
+**Стили** — `assign-menu.scss`, внутри `.menu button`:
+
+```scss
+// Turned off while there is no connection (P15)
+&[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+```
+
+**Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.24, файл `lib/assign-menu/assign-menu.spec.ts`.
+
+**Выполнено 2026-12-18.** Тесты: 1.
+

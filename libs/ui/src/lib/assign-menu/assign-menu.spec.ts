@@ -28,7 +28,7 @@ describe('AssignMenu', () => {
       ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
     ];
 
-    return { emitted, trigger, openMenu, menuItems };
+    return { fixture, emitted, trigger, openMenu, menuItems };
   }
 
   it('lists only online operators', async () => {
@@ -60,5 +60,19 @@ describe('AssignMenu', () => {
     const { trigger } = await prepare([ANN], true);
 
     expect(trigger.disabled).toBe(true);
+  });
+
+  it('an open menu turns off when the connection drops', async () => {
+    const { fixture, openMenu, menuItems, emitted } = await prepare([ANN]);
+    await openMenu();
+
+    fixture.componentRef.setInput('disabled', true);
+    await fixture.whenStable();
+    const [item] = menuItems();
+    if (!item) throw new Error('The menu closed');
+    item.click();
+
+    expect(item.getAttribute('aria-disabled')).toBe('true');
+    expect(emitted).toEqual([]);
   });
 });

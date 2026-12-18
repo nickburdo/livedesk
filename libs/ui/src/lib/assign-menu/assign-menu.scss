@@ -20,6 +20,12 @@
     &:focus-visible {
       background: var(--color-canvas);
     }
+
+    // Turned off while there is no connection (P15)
+    &[aria-disabled='true'] {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
   }
 }
 
