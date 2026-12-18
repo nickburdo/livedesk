@@ -427,15 +427,15 @@ class Host {
 
 #### Шаг 7.21. Действия супервайзера
 
-- [ ] **`an operator sees no supervisor controls`**
+- [x] **`an operator sees no supervisor controls`**
   - Оператор, снапшот с «Ada» и «Cid» (`await prepare(OPERATOR)`, `await snapshotArrives(makeSnapshot({ tickets: [ADA], operators: [CID] }))`).
   - Проверить: переключателя режима нет (`host.querySelector('[aria-label="Assignment mode"]')` — `toBeNull()`).
   - Проверить: кнопки «Assign» нет (`button('Assign')` — `toBeUndefined()`).
-- [ ] **`assigning dispatches the action with the ticket and operator`**
+- [x] **`assigning dispatches the action with the ticket and operator`**
   - Супервайзер, соединение есть, снапшот с «Ada» и свободным «Cid» (`await prepare(SUPERVISOR)`, `await connect()`, `await snapshotArrives(makeSnapshot({ tickets: [ADA], operators: [CID] }))`).
   - Меню открывается, выбирается «Cid» (`button('Assign')?.click()`, `await fixture.whenStable()`, пункт меню в документе `[role="menuitem"]` с текстом `Cid` — `click()`).
   - Проверить: экшен назначения (`dispatch` — `toHaveBeenCalledWith(QueuePageActions.assignTicket({ ticketId: 't-1', operatorId: 'op-2' }))`).
-- [ ] **`without a connection supervisor controls are off`**
+- [x] **`without a connection supervisor controls are off`**
   - Супервайзер, соединения нет, снапшот с «Ada» и «Cid» (`await prepare(SUPERVISOR)`, `await snapshotArrives(...)`, без `connect()`).
   - Проверить: кнопки режима выключены (`button('Auto')?.disabled` и `button('Manual')?.disabled` — `true`).
   - Проверить: «Assign» выключена (`button('Assign')?.disabled` — `true`).

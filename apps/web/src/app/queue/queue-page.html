@@ -1,5 +1,15 @@
 <ld-app-header />
 <div class="ld-container">
+  @if (isSupervisor()) {
+    <div class="toolbar">
+      <span>Assignment</span>
+      <ld-mode-switch
+        [mode]="mode()"
+        [disabled]="!isConnected()"
+        (modeChange)="setMode($event)"
+      />
+    </div>
+  }
   <main class="board">
     <section class="column" aria-label="Waiting">
       <h2>
@@ -12,7 +22,15 @@
             [ticket]="view.ticket"
             [elapsedMs]="view.elapsedMs"
             [overdue]="view.overdue"
-          />
+          >
+            @if (isSupervisor()) {
+              <ld-assign-menu
+                [operators]="operators()"
+                [disabled]="!isConnected()"
+                (assign)="assign(view.ticket.id, $event)"
+              />
+            }
+          </ld-ticket-card>
         } @empty {
           <p class="empty-note">No one is waiting.</p>
         }

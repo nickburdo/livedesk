@@ -5,22 +5,30 @@ import { signal } from '@angular/core';
 import { provideState, provideStore, Store } from '@ngrx/store';
 import {
   ConnectionActions,
+  QueuePageActions,
   queueFeature,
   SocketActions,
 } from '@livedesk/queue';
 import { provideRouter } from '@angular/router';
 import { SessionService } from '../session/session.service';
 import { NowService } from '../time/now.service';
-import { makeSnapshot, makeTicket } from '@livedesk/models/testing';
+import {
+  makeOperator,
+  makeSnapshot,
+  makeTicket,
+} from '@livedesk/models/testing';
 
 describe('QueuePage', () => {
   const NOW = 100_000;
   const SUPERVISOR: SessionRole = { role: 'supervisor' };
+  const OPERATOR: SessionRole = { role: 'operator', operatorId: 'op-1' };
   const ADA = makeTicket({
     id: 't-1',
     customerName: 'Ada',
     createdAt: NOW - 65_000,
   });
+
+  const CID = makeOperator({ id: 'op-2', name: 'Cid', status: 'online' });
 
   async function prepare(role: SessionRole) {
     const now = signal(NOW);
@@ -89,5 +97,41 @@ describe('QueuePage', () => {
 
     expect(overdue).toHaveLength(1);
     expect(overdue[0].textContent).toContain('Ada');
+  });
+
+  it('an operator sees no supervisor controls', async () => {
+    const { host, button, snapshotArrives } = await prepare(OPERATOR);
+    await snapshotArrives(makeSnapshot({ tickets: [ADA], operators: [CID] }));
+
+    expect(host.querySelector('[aria-label="Assignment mode"]')).toBeNull();
+    expect(button('Assign')).toBeUndefined();
+  });
+
+  it('assigning dispatches the action with the ticket and operator', async () => {
+    const { dispatch, button, connect, snapshotArrives, fixture } =
+      await prepare(SUPERVISOR);
+    await connect();
+    await snapshotArrives(makeSnapshot({ tickets: [ADA], operators: [CID] }));
+
+    button('Assign')?.click();
+    await fixture.whenStable();
+    const item = [
+      ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ].find((element) => element.textContent?.trim() === 'Cid');
+    if (!item) throw new Error('No menu item "Cid"');
+    item.click();
+
+    expect(dispatch).toHaveBeenCalledWith(
+      QueuePageActions.assignTicket({ ticketId: 't-1', operatorId: 'op-2' }),
+    );
+  });
+
+  it('without a connection supervisor controls are off', async () => {
+    const { button, snapshotArrives } = await prepare(SUPERVISOR);
+    await snapshotArrives(makeSnapshot({ tickets: [ADA], operators: [CID] }));
+
+    expect(button('Auto')?.disabled).toBe(true);
+    expect(button('Manual')?.disabled).toBe(true);
+    expect(button('Assign')?.disabled).toBe(true);
   });
 });

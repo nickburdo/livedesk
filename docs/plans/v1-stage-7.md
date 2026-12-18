@@ -1918,6 +1918,8 @@ export class QueuePage {
 
 **Тесты:** по чеклисту `docs/testing-stage-7.md`, шаг 7.21, файл `app/queue/queue-page.spec.ts`.
 
+**Выполнено 2026-12-18.** Тесты: 3.
+
 ---
 
 ## 7.22. Рабочее место оператора.
