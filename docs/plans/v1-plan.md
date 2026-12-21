@@ -1763,6 +1763,8 @@ export * from './lib/provide-queue';
 
 Снимки делает Claude через Playwright. GIF с живой очередью — в v2.
 
+**Выполнено 2026-12-21.**
+
 ---
 
 #### 8.6. `README.md`.
