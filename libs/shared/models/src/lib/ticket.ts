@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 export const TicketPriority = z.enum(['low', 'normal', 'high']);
 export type TicketPriority = z.infer<typeof TicketPriority>;

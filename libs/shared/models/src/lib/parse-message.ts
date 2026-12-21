@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import { ServerEvent } from './server-event';
 import { ClientCommand } from './client-command';
 

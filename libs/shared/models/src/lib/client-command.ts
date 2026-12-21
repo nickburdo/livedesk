@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import { SessionRole } from './session';
 import { OperatorStatus } from './operator';
 import { AssignmentMode } from './assignment';

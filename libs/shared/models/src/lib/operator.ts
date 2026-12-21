@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 
 export const OperatorStatus = z.enum(['online', 'busy', 'break', 'offline']);
 export type OperatorStatus = z.infer<typeof OperatorStatus>;

@@ -98,8 +98,19 @@ const eslintConfig = [
       '**/*.cjs',
       '**/*.mjs',
     ],
-    // Override or add rules here
-    rules: {},
+    rules: {
+      // The named z export keeps every zod locale in the browser bundle,
+      // because esbuild does not tree-shake z.locales.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "ImportDeclaration[source.value='zod'] > ImportSpecifier[imported.name='z']",
+          message:
+            "Use import * as z from 'zod': the named z keeps every zod locale in the browser bundle.",
+        },
+      ],
+    },
   },
 ];
 

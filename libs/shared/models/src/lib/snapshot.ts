@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import { Ticket } from './ticket';
 import { Operator } from './operator';
 import { AssignmentMode } from './assignment';
